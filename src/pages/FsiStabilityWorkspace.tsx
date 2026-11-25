@@ -1,15 +1,17 @@
+import { Select } from "@/shared/ui/FormControls";
 import { useMemo, useState } from "react";
 import type { StaticAeroelasticResult } from "../features/aeroelastic/services/staticAeroelasticSolver";
 import type { StabilityFsiShapeOption } from "../features/analysis/model/stabilityShape";
 import { stabilityShapeErrors } from "../features/analysis/model/stabilityShape";
 import { sameStabilityGeometry } from "../features/analysis/services/stabilityShape";
 import { AnalysisWorkspace, type AnalysisPageProps } from "./AnalysisPage";
+import type { StabilityMassModel } from "../features/analysis/model/stabilityMass";
 
 type FsiResult = Pick<StaticAeroelasticResult, "id" | "status" | "reviewStatus" | "aircraftSnapshot" | "createdAt" | "speed" | "alphaDegrees" | "deformedMesh">;
-export type FsiStabilityInputs = Pick<AnalysisPageProps, "cases" | "results" | "analysisCaseRepository" | "saveAnalysisResult" | "analysisRunner">;
+export type FsiStabilityInputs = Pick<AnalysisPageProps, "cases" | "results" | "analysisCaseRepository" | "saveAnalysisResult" | "analysisRunner"> & { massModel?: StabilityMassModel };
 interface Props extends FsiStabilityInputs, Pick<AnalysisPageProps, "aircraft" | "polars"> { fsiResult?: FsiResult }
 
-export function FsiStabilityWorkspace({ fsiResult, ...props }: Props) {
+export function FsiStabilityWorkspace({ fsiResult, massModel, ...props }: Props) {
   const [comparisonId, setComparisonId] = useState("");
   const shape = useMemo<StabilityFsiShapeOption["shape"] | undefined>(() => fsiResult ? {
     kind: "fsi", resultId: fsiResult.id, createdAt: fsiResult.createdAt, speed: fsiResult.speed, alphaDegrees: fsiResult.alphaDegrees,
@@ -30,10 +32,11 @@ export function FsiStabilityWorkspace({ fsiResult, ...props }: Props) {
       <p className="mt-1 text-xs text-slate-500">新規ケースは表示中の連成結果を引き継ぎます。保存済みケースは取得時の形状を保持します。</p>
     </div>
     {reason ? <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{reason}</p> : null}
-    <label className="grid max-w-lg gap-1 text-sm text-slate-700"><span>初期検討結果と比較</span><select className="rounded-md border border-slate-300 px-3 py-2" value={comparison ? comparisonId : ""} onChange={(e) => setComparisonId(e.target.value)}>
+    <label className="grid max-w-lg gap-1 text-sm text-slate-700"><span>初期検討結果と比較</span><Select className="rounded-md border border-slate-300" value={comparison ? comparisonId : ""} onChange={(e) => setComparisonId(e.target.value)}>
       <option value="">比較しない</option>{initialResults.map((result) => <option key={result.id} value={result.id}>{result.caseSnapshot?.name ?? props.cases.find((c) => c.id === result.caseId)?.name ?? result.caseId}</option>)}
-    </select></label>
+    </Select></label>
     <AnalysisWorkspace {...props} key={fsiResult ? `${fsiResult.id}/${fsiResult.createdAt}` : "saved"} scope="aircraft" stabilityPhase="post-fsi"
+      initialStabilityInputs={{ massModel }}
       fixedFsiShape={reason ? undefined : shape} creationDisabledReason={reason} comparisonResults={comparison ? [comparison] : []} />
   </section>;
 }

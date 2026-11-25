@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analysisResultExporter, createDesignSummary } from "./analysisResultExporter";
+import { calculatePilotMass } from "../model/stabilityMass";
 
 const result = {
   id: "result-cruise",
@@ -15,6 +16,25 @@ const result = {
 };
 
 describe("analysisResultExporter", () => {
+  it("exports the calculated pilot CG rather than legacy coordinates in seat mode", async () => {
+    const massModel = { airframe: { mass: 40, x: 0, z: 0 }, pilot: { mass: 60, height: 1.7, x: 99, z: 99, seat: { x: 1, z: -1 } } };
+    const body = calculatePilotMass(massModel.pilot);
+    const withMass = { ...result, massProperties: { mass: 100, x: 0.6, z: -1.2 },
+      caseSnapshot: { id: result.caseId, name: "Seat", method: "VLM" as const, scope: "aircraft" as const,
+        alphaStart: 0, alphaEnd: 0, alphaStep: 1, speed: 10, altitude: 0, reynolds: 100000, geometryId: "wing", status: "completed" as const, massModel } };
+    const input = { results: [withMass], selectedResultIds: [result.id], designName: "Seat" };
+    expect((await analysisResultExporter.export(input)).content).toContain(`,60,${body.x},${body.z}\r\n`);
+  });
+  it("exports pilot mass inputs and computed inertia without inventing unknown inertia", async () => {
+    const massModel = { airframe: { mass: 40, x: 0, z: 0 }, pilot: { mass: 60, x: 1, z: -2 } };
+    const withMass = { ...result, massProperties: { mass: 100, x: 0.6, z: -1.2 },
+      caseSnapshot: { id: result.caseId, name: "Pilot", method: "VLM" as const, scope: "aircraft" as const,
+        alphaStart: 0, alphaEnd: 0, alphaStep: 1, speed: 10, altitude: 0, reynolds: 100000, geometryId: "wing", status: "completed" as const, massModel } };
+    const input = { results: [withMass], selectedResultIds: [result.id], designName: "Pilot" };
+    expect((await analysisResultExporter.export(input)).content).toContain("[mass_properties]");
+    expect((await analysisResultExporter.export(input)).content).toContain("result-cruise,100,0.6,-1.2,,,,,40,0,0,60,1,-2");
+    expect(JSON.parse((await analysisResultExporter.exportJson(input)).content)[0].caseSnapshot.massModel).toEqual(massModel);
+  });
   it("exports the selected stability shape and manual deformation alongside the coefficients", async () => {
     const manual = { ...result, caseSnapshot: { id: result.caseId, name: "Manual", scope: "aircraft" as const, method: "VLM" as const,
       geometryId: "wing", speed: 10, altitude: 0, reynolds: 100000, alphaStart: 2, alphaEnd: 2, alphaStep: 1, status: "completed" as const,

@@ -1,4 +1,4 @@
-import { ChevronDown, Download, Info, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronDown, Download, Info, Pencil, Play, RotateCcw, Trash2, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../Button";
@@ -39,13 +39,15 @@ export interface RowActionsProps {
   entityLabel: string;
   detail?: DetailRowAction;
   edit?: RowAction;
+  run?: RowAction;
+  cancel?: RowAction;
   rerun?: RowAction;
   export?: ExportRowAction;
   custom?: CustomRowAction[];
   delete?: RowAction;
 }
 
-export function RowActions({ entityLabel, detail, edit, rerun, export: exportAction, custom, delete: deleteAction }: RowActionsProps) {
+export function RowActions({ entityLabel, detail, edit, run, rerun, cancel, export: exportAction, custom, delete: deleteAction }: RowActionsProps) {
   const [exportMenuPosition, setExportMenuPosition] = useState<ExportMenuPosition | null>(null);
 
   useEffect(() => {
@@ -68,7 +70,9 @@ export function RowActions({ entityLabel, detail, edit, rerun, export: exportAct
   return <div className="flex items-center justify-end gap-1" onMouseDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
     {detail ? <Button aria-label={actionLabel("詳細表示")} title={buttonTitle("詳細", detail)} size="icon" variant={detail.active ? "primary" : "ghost"} disabled={detail.disabled} onClick={detail.onAction}><Info size={15} /></Button> : null}
     {edit ? <Button aria-label={actionLabel("編集")} title={buttonTitle("編集", edit)} size="icon" variant="ghost" disabled={edit.disabled} onClick={edit.onAction}><Pencil size={15} /></Button> : null}
+    {run ? <Button aria-label={actionLabel("解析")} title={buttonTitle("解析を実行", run)} size="icon" variant="ghost" disabled={run.disabled} onClick={run.onAction}><Play size={15} /></Button> : null}
     {rerun ? <Button aria-label={actionLabel("再実行")} title={buttonTitle("再実行", rerun)} size="icon" variant="ghost" disabled={rerun.disabled} onClick={rerun.onAction}><RotateCcw size={15} /></Button> : null}
+    {cancel ? <Button aria-label={`${entityLabel}の解析をキャンセル`} title={buttonTitle("解析をキャンセル", cancel)} size="icon" variant="destructive" disabled={cancel.disabled} onClick={cancel.onAction}><X size={15} /></Button> : null}
     {exportAction ? <Button
       aria-label={actionLabel("出力形式から選択")}
       title={buttonTitle("出力形式を選択", exportAction)}

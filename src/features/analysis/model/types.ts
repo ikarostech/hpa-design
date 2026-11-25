@@ -1,6 +1,7 @@
 import type { AircraftGeometry } from "../../aircraft/model/types";
 import type { AerodynamicSpanDistribution } from "./spanwiseDistribution";
 import type { WingAnalysisMesh } from "../services/wingAnalysisMesh";
+import type { StabilityMassModel, StabilityMassProperties } from "./stabilityMass";
 
 export interface StabilityDeformationPoint {
   yPosition: number;
@@ -38,6 +39,8 @@ export interface AnalysisCase {
   cgX?: number;
   /** Vertical center-of-gravity position above the wing root, m; Y is assumed zero. */
   cgZ?: number;
+  /** When present, combined mass-model CG takes precedence over manual cgX/cgZ. */
+  massModel?: StabilityMassModel;
   /** Omitted legacy cases use the rigid shape. */
   stabilityShape?: StabilityShape;
   /** Selected main-wing/tail design frozen when creating an initial stability case. */
@@ -53,6 +56,7 @@ export interface AnalysisCase {
 }
 
 export interface AnalysisResult {
+  massProperties?: StabilityMassProperties;
   id: string;
   caseId: string;
   clMax: number;

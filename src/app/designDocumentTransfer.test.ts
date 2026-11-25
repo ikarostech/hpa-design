@@ -19,6 +19,52 @@ const document = {
 };
 
 describe("design document transfer", () => {
+  it("round-trips seat references and validates their required height", async () => {
+    const model = { pilot: { mass: 60, height: 1.7, x: 0, z: 0, seat: { x: 1, z: -1 } } };
+    const restored = await designDocumentImporter.parse(await designDocumentExporter.export({ ...document, stabilityMassModel: model }));
+    expect(restored.stabilityMassModel).toEqual(model);
+    expect((await designDocumentImporter.validate(restored)).valid).toBe(true);
+    expect((await designDocumentImporter.validate({ ...restored, stabilityMassModel: { pilot: { ...model.pilot, height: undefined } } })).valid).toBe(false);
+  });
+  it("round-trips pilot-only settings without requiring airframe mass", async () => {
+    const model = { pilot: { mass: 60, height: 1.7, x: 1, z: -1, posture: "upright" as const } };
+    const restored = await designDocumentImporter.parse(await designDocumentExporter.export({ ...document, stabilityMassModel: model }));
+    expect(restored.stabilityMassModel).toEqual(model);
+    expect((await designDocumentImporter.validate(restored)).valid).toBe(true);
+    const invalid = await designDocumentImporter.validate({ ...restored, stabilityMassModel: { pilot: { ...model.pilot, height: -1 } } });
+    expect(invalid.valid).toBe(false);
+    expect(invalid.issues?.map((issue) => issue.path?.join("."))).toContain("stabilityMassModel");
+  });
+  it("round-trips and validates project-level pilot settings", async () => {
+    const model = { airframe: { mass: 40, x: 0, z: 0 }, pilot: { mass: 60, x: 1, z: -1, posture: "upright" as const } };
+    const restored = await designDocumentImporter.parse(await designDocumentExporter.export({ ...document, stabilityMassModel: model }));
+    expect(restored.stabilityMassModel).toEqual(model);
+    expect((await designDocumentImporter.validate(restored)).valid).toBe(true);
+    const validation = await designDocumentImporter.validate({ ...restored, stabilityMassModel: { ...model, pilot: { ...model.pilot, mass: -1 } } });
+    expect(validation.valid).toBe(false);
+    expect(validation.issues?.map((issue) => issue.path?.join("."))).toContain("stabilityMassModel");
+  });
+  it("round-trips pilot mass models and rejects invalid mass inputs in cases and snapshots", async () => {
+    const massModel = { airframe: { mass: 40, x: 0, z: 0 }, pilot: { mass: 60, x: 1, z: -2 } };
+    const analysisCase = { id: "pilot", name: "Pilot", method: "VLM" as const, scope: "aircraft" as const, massModel,
+      geometryId: document.aircraft.id, alphaStart: 0, alphaEnd: 0, alphaStep: 1, speed: 10, altitude: 0, reynolds: 100000, status: "completed" as const };
+    const input = { ...document, analysisCases: [analysisCase], analysisResults: [] };
+    const restored = await designDocumentImporter.parse(await designDocumentExporter.export(input));
+    expect(restored.analysisCases[0].massModel).toEqual(massModel);
+    expect((await designDocumentImporter.validate(restored)).valid).toBe(true);
+    const invalid = { ...massModel, pilot: { mass: -1, x: 0, z: 0 } };
+    const validation = await designDocumentImporter.validate({ ...input, analysisCases: [{ ...analysisCase, massModel: invalid }],
+      analysisResults: [{ id: "r", caseId: analysisCase.id, clMax: 0, cdMin: 0, maxLD: 0, cm0: 0,
+        status: "completed", rows: [], caseSnapshot: { ...analysisCase, massModel: invalid } }] });
+    expect(validation.valid).toBe(false);
+    expect(validation.issues?.map((issue) => issue.path?.join("."))).toEqual(expect.arrayContaining([
+      "analysisCases.0.massModel", "analysisResults.0.caseSnapshot.massModel",
+    ]));
+    const badResult = await designDocumentImporter.validate({ ...input, analysisResults: [{ id: "r", caseId: analysisCase.id,
+      clMax: 0, cdMin: 0, maxLD: 0, cm0: 0, status: "completed", rows: [], massProperties: { mass: -1, x: 0, z: 0 } }] });
+    expect(badResult.valid).toBe(false);
+    expect(badResult.issues?.map((issue) => issue.path?.join("."))).toContain("analysisResults.0.massProperties");
+  });
   it("rejects removed fin arrangements in imported projects", async () => {
     const input = { ...document, aircraft: { ...document.aircraft, tailSurfaces: [{
       id: "legacy-fin", name: "Legacy fin", orientation: "vertical" as const,

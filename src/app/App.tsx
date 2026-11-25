@@ -13,6 +13,7 @@ const AircraftWorkspacePage = lazy(async () => ({ default: (await import("../pag
 const TailDesignPage = lazy(async () => ({ default: (await import("../pages/TailDesignPage")).TailDesignPage }));
 const AnalysisPage = lazy(async () => ({ default: (await import("../pages/AnalysisPage")).AnalysisPage }));
 const StabilityDesignPage = lazy(async () => ({ default: (await import("../pages/StabilityDesignPage")).StabilityDesignPage }));
+const PilotDesignPage = lazy(async () => ({ default: (await import("../pages/PilotDesignPage")).PilotDesignPage }));
 const FsiPage = lazy(async () => ({ default: (await import("../pages/FsiPage")).FsiPage }));
 const DashboardPage = lazy(async () => ({ default: (await import("../pages/DashboardPage")).DashboardPage }));
 const ExportPage = lazy(async () => ({ default: (await import("../pages/ExportPage")).ExportPage }));
@@ -33,6 +34,7 @@ function DesignWorkspace() {
     <Route path="/aerodynamics/geometry" element={<AircraftRoute />} />
     <Route path="/aerodynamics/tails" element={<Navigate to="/stability/tails" replace />} />
     <Route path="/stability/tails" element={<TailRoute />} />
+    <Route path="/stability/pilot" element={<PilotRoute />} />
     <Route path="/aerodynamics/analysis" element={<AnalysisRoute />} />
     <Route path="/aerodynamics/stability" element={<Navigate to="/stability" replace />} />
     <Route path="/stability" element={<StabilityRoute />} />
@@ -87,13 +89,18 @@ function AnalysisRoute() {
 
 function StabilityRoute() {
   const { document, analysisCaseRepository, saveAnalysisResult } = useDesignDocument();
-  return <StabilityDesignPage structuralResults={document.structuralResults} aircraft={document.aircraft} cases={document.analysisCases} results={document.analysisResults} polars={document.polars} analysisCaseRepository={analysisCaseRepository} saveAnalysisResult={saveAnalysisResult} />;
+  return <StabilityDesignPage massModel={document.stabilityMassModel} structuralResults={document.structuralResults} aircraft={document.aircraft} cases={document.analysisCases} results={document.analysisResults} polars={document.polars} analysisCaseRepository={analysisCaseRepository} saveAnalysisResult={saveAnalysisResult} />;
+}
+
+function PilotRoute() {
+  const { document, updateStabilityMassModel } = useDesignDocument();
+  return <PilotDesignPage aircraft={document.aircraft} model={document.stabilityMassModel} onSave={updateStabilityMassModel} />;
 }
 
 function FsiRoute() {
   const { document, saveAeroelasticResult, analysisCaseRepository, saveAnalysisResult } = useDesignDocument();
   return <FsiPage aircraft={document.aircraft} polars={document.polars} materials={document.carbonMaterials} structuralDesigns={document.structuralDesigns} results={document.aeroelasticResults ?? []} onSaveResult={saveAeroelasticResult}
-    stability={{ cases: document.analysisCases, results: document.analysisResults, analysisCaseRepository, saveAnalysisResult }} />;
+    stability={{ massModel: document.stabilityMassModel, cases: document.analysisCases, results: document.analysisResults, analysisCaseRepository, saveAnalysisResult }} />;
 }
 
 function StructuresRoute() {

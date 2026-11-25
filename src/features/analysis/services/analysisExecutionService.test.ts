@@ -5,7 +5,9 @@ import { calculateLltCoefficients } from "./lltSolver";
 import { calculateVlmCoefficients } from "./vlmSolver";
 import { createWingAnalysisMesh } from "./wingAnalysisMesh";
 import { createStabilityWingMesh } from "./stabilityShape";
-import type { StabilityShape } from "../model/types";
+import type { AnalysisCase, StabilityShape } from "../model/types";
+import { estimatePilotInertia } from "../model/pilotInertia";
+import { calculateStabilityMass } from "../model/stabilityMass";
 
 const sectionDefaults = { xOffset: 0, chordwisePanels: 4, spanwisePanels: 4, chordwiseDistribution: "cosine" as const, spanwiseDistribution: "uniform" as const };
 const aircraft = {
@@ -43,6 +45,65 @@ const createPolar = (id: string, airfoilId: string, liftOffset: number): Airfoil
 const polars = [createPolar("polar-1", "af-1", 0), createPolar("polar-2", "af-2", 0.2)];
 
 describe("executeAnalysisCase", () => {
+  it("evaluates seat-based CG and freezes the body model without altering manual aircraft CG for pilot-only input", async () => {
+    const massModel = { airframe: { mass: 40, x: 0, z: 0, inertia: { xx: 100, yy: 80, zz: 120, xz: 10 } },
+      pilot: { mass: 60, height: 1.7, x: 99, z: 99, seat: { x: 1, z: -1 } } };
+    const solve = (model: AnalysisCase["massModel"]) => executeAnalysisCase({ aircraft,
+      analysisCase: { ...analysisCase, method: "VLM", scope: "aircraft", alphaStart: 2, alphaEnd: 2, cgX: 0.3, cgZ: -0.2, massModel: model },
+      createId: () => "seat", onProgress: () => undefined });
+    const result = await solve(massModel);
+    const properties = calculateStabilityMass(massModel);
+    expect(result.rows[0].cgX).toBeCloseTo(properties.x, 10);
+    expect(result.rows[0].cgZ).toBeCloseTo(properties.z, 10);
+    expect(result.massProperties?.inertia).toEqual(properties.inertia);
+    const pilotOnly = await solve({ pilot: massModel.pilot });
+    expect(pilotOnly.massProperties).toBeUndefined();
+    expect(pilotOnly.rows[0].cgX).toBe(0.3);
+    massModel.pilot.seat.x = 10;
+    expect(result.caseSnapshot?.massModel?.pilot.seat?.x).toBe(1);
+  });
+  it("freezes height and posture and includes estimated body inertia in the result", async () => {
+    const massModel = { airframe: { mass: 40, x: 0, z: 0, inertia: { xx: 100, yy: 80, zz: 120, xz: 10 } },
+      pilot: { mass: 60, height: 1.7, posture: "upright" as const, x: 1, z: -2 } };
+    const result = await executeAnalysisCase({ aircraft, analysisCase: { ...analysisCase, method: "VLM", scope: "aircraft",
+      alphaStart: 2, alphaEnd: 2, massModel }, createId: () => "body-inertia", onProgress: () => undefined });
+    const body = estimatePilotInertia(60, 1.7, "upright");
+    for (const [key, translated] of Object.entries({ xx: 196, yy: 200, zz: 144, xz: 58 })) {
+      const axis = key as keyof typeof body;
+      expect(result.massProperties?.inertia?.[axis]).toBeCloseTo(translated + body[axis], 10);
+    }
+    massModel.pilot.height = 2;
+    expect(result.caseSnapshot?.massModel?.pilot.height).toBe(1.7);
+    expect(result.caseSnapshot?.massModel?.pilot.posture).toBe("upright");
+  });
+  it("retains pilot-only inputs while using the specified whole-aircraft CG", async () => {
+    const massModel = { pilot: { mass: 60, x: 1, z: -1 } };
+    const result = await executeAnalysisCase({ aircraft, analysisCase: { ...analysisCase, method: "VLM", scope: "aircraft",
+      alphaStart: 2, alphaEnd: 2, cgX: 0.3, cgZ: -0.2, massModel }, createId: () => "pilot-only", onProgress: () => undefined });
+    expect(result.massProperties).toBeUndefined();
+    expect(result.rows[0].cgX).toBe(0.3);
+    expect(result.rows[0].cgZ).toBe(-0.2);
+    expect(result.caseSnapshot?.massModel).toEqual(massModel);
+  });
+  it("evaluates stability about the pilot-inclusive CG and freezes the mass inputs and inertia", async () => {
+    const massModel = { airframe: { mass: 40, x: 0, z: 0, inertia: { xx: 100, yy: 80, zz: 120, xz: 10 } },
+      pilot: { mass: 60, x: 1, z: -2 } };
+    const base = { ...analysisCase, scope: "aircraft" as const, method: "VLM" as const, alphaStart: 4, alphaEnd: 4, beta: 3 };
+    const solve = (settings: AnalysisCase) => executeAnalysisCase({ aircraft,
+      analysisCase: settings, createId: () => "pilot", onProgress: () => undefined });
+    const result = await solve({ ...base, cgX: 99, cgZ: 99, massModel });
+    const reference = await solve({ ...base, cgX: 0.6, cgZ: -1.2 });
+    expect(result.rows[0].cgX).toBeCloseTo(0.6);
+    expect(result.rows[0].cgZ).toBeCloseTo(-1.2);
+    for (const key of ["cm", "cr", "cn", "crBeta", "cnBeta"] as const) expect(result.rows[0][key]).toBeCloseTo(reference.rows[0][key]!, 10);
+    expect(result.massProperties?.inertia).toEqual({ xx: 196, yy: 200, zz: 144, xz: 58 });
+    const moved = await solve({ ...base, massModel: { ...massModel, pilot: { ...massModel.pilot, x: 0 } } });
+    expect(moved.rows[0].cm).not.toBeCloseTo(result.rows[0].cm, 6);
+    massModel.pilot.x = 8;
+    expect(result.caseSnapshot?.massModel?.pilot.x).toBe(1);
+    await expect(solve({ ...base, massModel: { ...massModel, pilot: { mass: -1, x: 0, z: 0 } } })).rejects.toThrow(/質量/);
+    await expect(solve({ ...base, scope: "wing", massModel })).rejects.toThrow(/全機/);
+  });
   it("preserves the original VLM sweep including wing/tail coupling and lateral derivatives", async () => {
     const geometry = { ...aircraft, span: 20, rootChord: 1.2, tipChord: 0.7, taperRatio: 0.7 / 1.2,
       incidence: 2, wingArea: 19, aspectRatio: 400 / 19, mac: 1,

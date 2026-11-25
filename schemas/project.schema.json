@@ -39,6 +39,9 @@
           "$ref": "#/$defs/ConceptualDesign",
           "description": "設計重量、巡航速度、最大翼幅などの概要設計条件。"
         },
+        "stabilityMassModel": {
+          "$ref": "#/$defs/StabilityMassModel"
+        },
         "airfoils": {
           "type": "array",
           "items": {
@@ -147,6 +150,112 @@
         "maximumWingspan",
         "groundHeight",
         "sustainablePower"
+      ],
+      "additionalProperties": false
+    },
+    "StabilityMassModel": {
+      "type": "object",
+      "properties": {
+        "airframe": {
+          "type": "object",
+          "properties": {
+            "mass": {
+              "type": "number"
+            },
+            "x": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            },
+            "inertia": {
+              "$ref": "#/$defs/StabilityInertia"
+            }
+          },
+          "required": [
+            "mass",
+            "x",
+            "z"
+          ],
+          "additionalProperties": false,
+          "description": "Entire aircraft excluding the pilot; inertia about its own CG."
+        },
+        "pilot": {
+          "type": "object",
+          "properties": {
+            "mass": {
+              "type": "number"
+            },
+            "x": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            },
+            "posture": {
+              "type": "string",
+              "enum": [
+                "recumbent",
+                "upright"
+              ]
+            },
+            "seat": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "z": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x",
+                "z"
+              ],
+              "additionalProperties": false,
+              "description": "Optional hip/seat reference. With height, overrides legacy manual body-CG x/z."
+            }
+          },
+          "required": [
+            "mass",
+            "x",
+            "z"
+          ],
+          "additionalProperties": false,
+          "description": "Fixed body on the center plane; absent height preserves legacy point-mass behavior."
+        }
+      },
+      "required": [
+        "pilot"
+      ],
+      "additionalProperties": false
+    },
+    "StabilityInertia": {
+      "type": "object",
+      "properties": {
+        "xx": {
+          "type": "number"
+        },
+        "yy": {
+          "type": "number"
+        },
+        "zz": {
+          "type": "number"
+        },
+        "xz": {
+          "type": "number",
+          "description": "Off-diagonal tensor entry -integral(x*z dm), kg m²."
+        }
+      },
+      "required": [
+        "xx",
+        "yy",
+        "zz",
+        "xz"
       ],
       "additionalProperties": false
     },
@@ -718,6 +827,10 @@
           "type": "number",
           "description": "Vertical center-of-gravity position above the wing root, m; Y is assumed zero."
         },
+        "massModel": {
+          "$ref": "#/$defs/StabilityMassModel",
+          "description": "When present, combined mass-model CG takes precedence over manual cgX/cgZ."
+        },
         "stabilityShape": {
           "anyOf": [
             {
@@ -1047,6 +1160,9 @@
     "AnalysisResult": {
       "type": "object",
       "properties": {
+        "massProperties": {
+          "$ref": "#/$defs/StabilityMassProperties"
+        },
         "id": {
           "type": "string",
           "minLength": 1
@@ -1103,6 +1219,29 @@
         "cm0",
         "status",
         "rows"
+      ],
+      "additionalProperties": false
+    },
+    "StabilityMassProperties": {
+      "type": "object",
+      "properties": {
+        "mass": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        },
+        "inertia": {
+          "$ref": "#/$defs/StabilityInertia"
+        }
+      },
+      "required": [
+        "mass",
+        "x",
+        "z"
       ],
       "additionalProperties": false
     },

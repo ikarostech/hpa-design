@@ -1,5 +1,6 @@
 import type { AnalysisCase, AnalysisMethod } from "./types";
 import { stabilityShapeErrors } from "./stabilityShape";
+import { stabilityMassErrors } from "./stabilityMass";
 
 export type AnalysisCaseDraft = Omit<AnalysisCase, "id" | "status">;
 
@@ -17,6 +18,9 @@ export function validateAnalysisCaseDraft(
   geometryIds: ReadonlySet<string>,
 ): AnalysisCaseDraftValidation {
   const errors: Partial<Record<keyof AnalysisCaseDraft, string>> = {};
+  const massErrors = stabilityMassErrors(draft.massModel);
+  if (draft.massModel && draft.scope !== "aircraft") massErrors.push("質量モデルは全機安定性解析で使用してください。");
+  if (massErrors.length) errors.massModel = massErrors.join(" ");
   if (!draft.name.trim()) errors.name = "Enter a case name.";
   if (!isAnalysisMethod(draft.method)) errors.method = "Choose LLT or VLM.";
   if (draft.scope !== undefined && draft.scope !== "wing" && draft.scope !== "aircraft") errors.scope = "Choose wing or whole aircraft.";
@@ -48,7 +52,7 @@ export function updateAnalysisCase(current: AnalysisCase, draft: AnalysisCaseDra
 }
 
 function hasAnalysisInputsChanged(left: AnalysisCase, right: AnalysisCase) {
-  return (Object.keys(createAnalysisCaseDraft(left)) as Array<keyof AnalysisCaseDraft>)
+  return ([...new Set([...Object.keys(createAnalysisCaseDraft(left)), ...Object.keys(createAnalysisCaseDraft(right))])] as Array<keyof AnalysisCaseDraft>)
     .some((key) => JSON.stringify(left[key]) !== JSON.stringify(right[key]));
 }
 

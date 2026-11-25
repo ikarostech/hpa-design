@@ -65,6 +65,47 @@ const structuralResults = [{
 afterEach(cleanup);
 
 describe("AnalysisPage", () => {
+  it("saves a pilot mass model and displays its combined CG instead of a manual CG", async () => {
+    const user = userEvent.setup();
+    const save = vi.fn();
+    render(<MemoryRouter><JobProvider><AnalysisPage scope="aircraft" aircraft={aircraft} cases={[]} results={[]} polars={[]}
+      analysisCaseRepository={{ list: vi.fn(), get: vi.fn(), save, remove: vi.fn() }} saveAnalysisResult={vi.fn()} /></JobProvider></MemoryRouter>);
+    await user.click(screen.getByRole("button", { name: "解析ケースを作成" }));
+    await user.type(screen.getByRole("textbox", { name: "ケース名" }), "Pilot stability");
+    await user.click(screen.getByRole("checkbox", { name: "パイロット込みの質量モデルを使用" }));
+    await user.click(screen.getByRole("button", { name: "解析ケースを保存" }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toMatch(/質量/);
+    for (const [label, value] of [["機体単体質量 (kg)", "40"], ["機体単体重心 X (m)", "0"], ["機体単体重心 Z (m)", "0"],
+      ["パイロット質量 (kg)", "60"], ["パイロット重心 X (m)", "1"], ["パイロット重心 Z (m)", "-2"]]) {
+      await user.clear(screen.getByRole("spinbutton", { name: label }));
+      await user.type(screen.getByRole("spinbutton", { name: label }), value);
+    }
+    expect(screen.getByRole("spinbutton", { name: "重心位置 X (m)" })).toHaveProperty("value", "0.6");
+    expect(screen.getByRole("spinbutton", { name: "重心位置 Z (m)" })).toHaveProperty("readOnly", true);
+    expect(screen.getByText(/全機質量: 100/)).toBeTruthy();
+    expect(screen.getByText(/慣性未算出/)).toBeTruthy();
+    await user.click(screen.getByRole("checkbox", { name: "機体単体の慣性を入力" }));
+    for (const [label, value] of [["機体単体 Ixx (kg·m²)", "100"], ["機体単体 Iyy (kg·m²)", "80"],
+      ["機体単体 Izz (kg·m²)", "120"], ["機体単体 Ixz (kg·m²)", "10"]]) {
+      await user.clear(screen.getByRole("spinbutton", { name: label }));
+      await user.type(screen.getByRole("spinbutton", { name: label }), value);
+    }
+    expect(screen.getByText(/Ixx 196.000/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "解析ケースを保存" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ massModel: {
+      airframe: { mass: 40, x: 0, z: 0, inertia: { xx: 100, yy: 80, zz: 120, xz: 10 } }, pilot: { mass: 60, x: 1, z: -2 },
+    } })));
+  });
+  it("selects a primary result independently of chart visibility", async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><JobProvider><AnalysisPage aircraft={aircraft} cases={cases} results={results} polars={[]} analysisCaseRepository={{ list: vi.fn(), get: vi.fn(), save: vi.fn(), remove: vi.fn() }} saveAnalysisResult={vi.fn()} /></JobProvider></MemoryRouter>);
+    await user.click(screen.getByRole("radio", { name: "Climbを主結果にする" }));
+    expect(screen.getByRole("radio", { name: "Climbを主結果にする" })).toHaveProperty("checked", true);
+    expect(screen.getByRole("checkbox", { name: "Climbをグラフに表示" })).toHaveProperty("checked", false);
+    await user.click(screen.getByRole("button", { name: "Cruiseを詳細表示" }));
+    expect(screen.getByRole("radio", { name: "Climbを主結果にする" })).toHaveProperty("checked", true);
+  });
   it("keeps FSI cases out of initial stability design and offers only rigid/manual shapes", async () => {
     const user = userEvent.setup();
     const post = { ...cases[1], name: "After FSI", scope: "aircraft" as const, stabilityShape: { kind: "fsi" as const,
@@ -85,8 +126,8 @@ describe("AnalysisPage", () => {
     await user.click(screen.getByRole("button", { name: "解析ケースを作成" }));
     await user.type(screen.getByRole("textbox", { name: "ケース名" }), "Quick stability");
     await user.selectOptions(screen.getByRole("combobox", { name: "評価形状" }), "manual");
-    await user.clear(screen.getByRole("spinbutton", { name: "点2 たわみ (m)" }));
-    await user.type(screen.getByRole("spinbutton", { name: "点2 たわみ (m)" }), "0.3");
+    await user.clear(screen.getByRole("spinbutton", { name: "点2 たわみ (mm)" }));
+    await user.type(screen.getByRole("spinbutton", { name: "点2 たわみ (mm)" }), "300");
     await user.click(screen.getByRole("button", { name: "解析ケースを保存" }));
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ stabilityShape: {
       kind: "manual", elasticAxisChordFraction: 0.35,
@@ -116,6 +157,7 @@ describe("AnalysisPage", () => {
     const user = userEvent.setup();
     const analysisCase = { ...cases[1], scope: "aircraft" as const, beta: 3 };
     const coupledResult = { ...results[1], caseId: analysisCase.id, caseSnapshot: analysisCase, aircraftSnapshot: aircraft,
+      massProperties: { mass: 100, x: 0.6, z: -1.2, inertia: { xx: 196, yy: 200, zz: 144, xz: 58 } },
       rows: [{ ...results[1].rows[0], cl: 0.2, cm: 0.04, cy: 0.01, cr: 0.02, cn: 0.03, cdi: 0.025, cgX: 0.4, cnBeta: 0.08, crBeta: -0.1, cyBeta: 0.2,
         surfaceLoads: [{ surfaceId: aircraft.id, cl: 0.2, cy: 0.01, cm: 0.04, cr: 0.02, cn: 0.03 }] },
       { ...results[1].rows[1], cl: 0.6, cm: -0.04, cgX: 0.4, cnBeta: 0.1, crBeta: -0.2, cyBeta: 0.4 }] };
@@ -128,8 +170,10 @@ describe("AnalysisPage", () => {
     }
     render(<Harness />);
     await user.click(screen.getByRole("button", { name: "Climbを詳細表示" }));
-    await user.click(screen.getByRole("button", { name: "Climbを解析" }));
+    await user.click(within(screen.getByRole("dialog", { name: "解析ケース詳細" })).getByRole("button", { name: "Climbを解析" }));
     expect(await screen.findByText(/全翼面VLMは非粘性/)).toBeTruthy();
+    expect(screen.getByText(/全機質量: 100.00/)).toBeTruthy();
+    expect(screen.getByText(/Ixx 196.000/)).toBeTruthy();
     expect(screen.queryByText(/翼面別寄与/)).toBeNull();
     expect(screen.getByText(/迎角別の静安定性/)).toBeTruthy();
     expect(screen.queryByTestId("polar-charts")).toBeNull();
@@ -179,7 +223,7 @@ describe("AnalysisPage", () => {
 
     const detail = screen.getByRole("dialog", { name: "解析ケース詳細" });
     expect(detail.textContent).toContain("geo-2");
-    expect(screen.getByRole("button", { name: "Climbを解析" })).toBeTruthy();
+    expect(within(screen.getByRole("dialog", { name: "解析ケース詳細" })).getByRole("button", { name: "Climbを解析" })).toBeTruthy();
   });
 
   it("opens creation in the standard inspector drawer", async () => {
@@ -211,7 +255,7 @@ describe("AnalysisPage", () => {
     render(<MemoryRouter><JobProvider><JobStatusButton /><AnalysisPage aircraft={aircraft} cases={cases} results={[]} polars={[]} analysisRunner={analysisRunner} analysisCaseRepository={{ list: vi.fn(), get: vi.fn(), save: vi.fn(), remove: vi.fn() }} saveAnalysisResult={saveResult} /></JobProvider></MemoryRouter>);
 
     await user.click(screen.getByRole("button", { name: "Climbを詳細表示" }));
-    await user.click(screen.getByRole("button", { name: "Climbを解析" }));
+    await user.click(within(screen.getByRole("dialog", { name: "解析ケース詳細" })).getByRole("button", { name: "Climbを解析" }));
 
     expect(screen.getByRole("button", { name: "解析中 1" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "解析をキャンセル" })).toBeTruthy();
@@ -231,8 +275,8 @@ describe("AnalysisPage", () => {
     expect(screen.queryByRole("img", { name: "主翼形状プレビュー" })).toBeNull();
     const headings = screen.getAllByRole("heading").map((heading) => heading.textContent);
     expect(headings.indexOf("選択ケースの解析結果")).toBeLessThan(headings.indexOf("解析ケース"));
-    expect(screen.queryByRole("columnheader", { name: "主結果" })).toBeNull();
-    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.getByRole("columnheader", { name: "主結果" })).toBeTruthy();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
     const charts = screen.getByTestId("polar-charts");
     expect(within(charts).getByText("Cruise")).toBeTruthy();
     expect(within(charts).queryByText("Climb")).toBeNull();

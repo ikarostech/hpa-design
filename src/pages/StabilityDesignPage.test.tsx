@@ -16,6 +16,20 @@ const props = { aircraft, cases: [], results: [], polars: [],
   analysisCaseRepository: { list: vi.fn(), get: vi.fn(), save: vi.fn(), remove: vi.fn() }, saveAnalysisResult: vi.fn() };
 
 describe("StabilityDesignPage", () => {
+  it("copies project pilot settings into new cases while retaining independent case inputs", async () => {
+    const user = userEvent.setup();
+    const save = vi.fn();
+    const massModel = { airframe: { mass: 40, x: 0, z: 0 }, pilot: { mass: 60, x: 1, z: -1 } };
+    render(<MemoryRouter><JobProvider><StabilityDesignPage {...props} massModel={massModel}
+      analysisCaseRepository={{ ...props.analysisCaseRepository, save }} /></JobProvider></MemoryRouter>);
+    await user.click(screen.getByRole("button", { name: "解析ケースを作成" }));
+    expect(screen.getByRole("spinbutton", { name: "パイロット質量 (kg)" })).toHaveProperty("value", "60");
+    await user.type(screen.getByRole("textbox", { name: "ケース名" }), "Pilot");
+    await user.click(screen.getByRole("button", { name: "解析ケースを保存" }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ massModel }));
+    massModel.pilot.mass = 90;
+    expect(save.mock.calls[0][0].massModel.pilot.mass).toBe(60);
+  });
   it("shows stability tabs without the introductory FSI cards", () => {
     render(<MemoryRouter initialEntries={["/stability"]}><JobProvider><StabilityDesignPage {...props} /></JobProvider></MemoryRouter>);
     expect(screen.getByRole("heading", { name: "安定性設計" })).toBeTruthy();
@@ -76,7 +90,7 @@ describe("StabilityDesignPage", () => {
     expect(screen.getByRole("option", { name: /Spar \/ 1G \/ 荷重係数 1・安全率 1.5/ })).toBeTruthy();
     await user.selectOptions(selector, source.id);
     await user.type(screen.getByRole("textbox", { name: "ケース名" }), "Structural stability");
-    expect(screen.getByRole("spinbutton", { name: "点2 たわみ (m)" })).toHaveProperty("value", "0.3");
+    expect(screen.getByRole("spinbutton", { name: "点2 たわみ (mm)" })).toHaveProperty("value", "300");
     await user.click(screen.getByRole("button", { name: "解析ケースを保存" }));
     const saved = save.mock.calls[0][0];
     expect(saved).toMatchObject({ scope: "aircraft", method: "VLM", stabilityShape: {

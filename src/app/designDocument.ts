@@ -5,11 +5,13 @@ import type { Airfoil, AirfoilAnalysisRun, AirfoilPolar } from "../features/airf
 import type { CarbonMaterial, StructuralAnalysisResult, StructuralDesign } from "../features/structures/model/types";
 import type { StaticAeroelasticResult } from "../features/aeroelastic/services/staticAeroelasticSolver";
 import type { ConceptualDesign } from "../features/conceptual-design/model/conceptualDesign";
+import { stabilityMassErrors, type StabilityMassModel } from "../features/analysis/model/stabilityMass";
 
 export interface DesignDocument {
   schemaVersion: 6;
   name: string;
   conceptualDesign?: ConceptualDesign;
+  stabilityMassModel?: StabilityMassModel;
   airfoils: readonly Airfoil[];
   polars: readonly AirfoilPolar[];
   airfoilAnalysisRuns: readonly AirfoilAnalysisRun[];
@@ -28,6 +30,7 @@ export interface DesignDocumentStore {
   markSaved: () => void;
   replaceDocument: (document: DesignDocument) => void;
   updateConceptualDesign: (conceptualDesign: ConceptualDesign) => void;
+  updateStabilityMassModel: (model: StabilityMassModel | undefined) => void;
   saveAirfoil: (airfoil: Airfoil) => void;
   removeAirfoil: (airfoilId: string) => void;
   saveAnalysisCase: (analysisCase: AnalysisCase) => void;
@@ -84,6 +87,11 @@ export function createDesignDocumentStore(initialDocument: DesignDocument, { sav
     updateConceptualDesign: (conceptualDesign) => update(() => {
       document = { ...document, conceptualDesign: { ...conceptualDesign } };
     }),
+    updateStabilityMassModel: (model) => {
+      const errors = stabilityMassErrors(model);
+      if (errors.length) throw new Error(errors.join(" "));
+      update(() => { document = { ...document, stabilityMassModel: model ? structuredClone(model) : undefined }; });
+    },
     saveAirfoil: (airfoil) => {
       update(() => {
         const previous = document.airfoils.find((item) => item.id === airfoil.id);
@@ -210,7 +218,7 @@ export function createDesignDocumentStore(initialDocument: DesignDocument, { sav
 }
 
 function cloneDocument(document: DesignDocument): DesignDocument {
-  return { ...document, conceptualDesign: document.conceptualDesign ? { ...document.conceptualDesign } : undefined, airfoils: document.airfoils.map(cloneAirfoil), polars: document.polars.map(clonePolar), airfoilAnalysisRuns: document.airfoilAnalysisRuns.map(cloneRun), aircraft: cloneAircraft(document.aircraft), analysisCases: document.analysisCases.map((analysisCase) => structuredClone(analysisCase)), analysisResults: document.analysisResults.map(cloneAnalysisResult), carbonMaterials: document.carbonMaterials.map((material) => ({ ...material })), structuralDesigns: document.structuralDesigns.map(cloneStructuralDesign), structuralResults: document.structuralResults.map(cloneStructuralResult), aeroelasticResults: document.aeroelasticResults?.map(cloneAeroelasticResult) };
+  return { ...document, stabilityMassModel: document.stabilityMassModel ? structuredClone(document.stabilityMassModel) : undefined, conceptualDesign: document.conceptualDesign ? { ...document.conceptualDesign } : undefined, airfoils: document.airfoils.map(cloneAirfoil), polars: document.polars.map(clonePolar), airfoilAnalysisRuns: document.airfoilAnalysisRuns.map(cloneRun), aircraft: cloneAircraft(document.aircraft), analysisCases: document.analysisCases.map((analysisCase) => structuredClone(analysisCase)), analysisResults: document.analysisResults.map(cloneAnalysisResult), carbonMaterials: document.carbonMaterials.map((material) => ({ ...material })), structuralDesigns: document.structuralDesigns.map(cloneStructuralDesign), structuralResults: document.structuralResults.map(cloneStructuralResult), aeroelasticResults: document.aeroelasticResults?.map(cloneAeroelasticResult) };
 }
 
 function cloneAirfoil(airfoil: Airfoil): Airfoil { return { ...airfoil, coordinates: airfoil.coordinates.map((point) => ({ ...point })) }; }
@@ -230,6 +238,7 @@ function cloneAircraft(aircraft: AircraftGeometry): AircraftGeometry {
 function cloneAnalysisResult(result: AnalysisResult): AnalysisResult {
   return {
     ...result,
+    massProperties: result.massProperties ? structuredClone(result.massProperties) : undefined,
     caseSnapshot: result.caseSnapshot ? structuredClone(result.caseSnapshot) : undefined,
     aircraftSnapshot: result.aircraftSnapshot ? cloneAircraft(result.aircraftSnapshot) : undefined,
     airfoilIds: result.airfoilIds ? [...result.airfoilIds] : undefined,

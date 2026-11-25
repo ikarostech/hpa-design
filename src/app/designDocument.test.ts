@@ -53,6 +53,32 @@ const document = {
 };
 
 describe("createDesignDocumentStore", () => {
+  it("saves project pilot settings separately from frozen analysis cases", () => {
+    const store = createDesignDocumentStore(document);
+    const model = { airframe: { mass: 40, x: 0, z: 0 }, pilot: { mass: 60, x: 1, z: -1 } };
+    store.updateStabilityMassModel(model);
+    expect(store.getState().isDirty).toBe(true);
+    model.pilot.x = 9;
+    expect(store.getDocument().stabilityMassModel?.pilot.x).toBe(1);
+    store.getDocument().stabilityMassModel!.pilot.x = 8;
+    expect(store.getDocument().stabilityMassModel?.pilot.x).toBe(1);
+    expect(store.getDocument().analysisCases).toEqual([]);
+    store.saveAnalysisCase({ id: "pilot-case", name: "Pilot", method: "VLM", scope: "aircraft", geometryId: document.aircraft.id,
+      alphaStart: 0, alphaEnd: 0, alphaStep: 1, speed: 10, altitude: 0, reynolds: 100000, status: "not-run",
+      massModel: store.getDocument().stabilityMassModel });
+    store.updateStabilityMassModel(undefined);
+    expect(store.getDocument().stabilityMassModel).toBeUndefined();
+    expect(store.getDocument().analysisCases[0].massModel?.pilot.x).toBe(1);
+  });
+  it("keeps saved pilot mass properties isolated from caller and reader mutations", () => {
+    const store = createDesignDocumentStore(document);
+    const massProperties = { mass: 100, x: 0.6, z: -1.2, inertia: { xx: 196, yy: 200, zz: 144, xz: 58 } };
+    store.saveAnalysisResult({ id: "pilot", caseId: "case", clMax: 0, cdMin: 0, maxLD: 0, cm0: 0, status: "completed", rows: [], massProperties });
+    massProperties.inertia.xx = 999;
+    expect(store.getDocument().analysisResults[0].massProperties?.inertia?.xx).toBe(196);
+    store.getDocument().analysisResults[0].massProperties!.inertia!.yy = 999;
+    expect(store.getDocument().analysisResults[0].massProperties?.inertia?.yy).toBe(200);
+  });
   it("invalidates stability results when the selected saved geometry changes", () => {
     const analysisCase = { id: "selected", name: "Selected", method: "VLM" as const, scope: "aircraft" as const,
       geometryId: document.aircraft.id, alphaStart: 0, alphaEnd: 0, alphaStep: 1, speed: 10, altitude: 0, reynolds: 100000,

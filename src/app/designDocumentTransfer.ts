@@ -2,6 +2,7 @@ import type { Exporter, Importer, ValidationIssue, ValidationResult } from "../s
 import { isValidSparChordFraction } from "../features/aircraft/model/sparGeometry";
 import type { DesignDocument } from "./designDocument";
 import { stabilityShapeErrors } from "../features/analysis/model/stabilityShape";
+import { stabilityMassPropertiesErrors, stabilityMassErrors } from "../features/analysis/model/stabilityMass";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -27,6 +28,7 @@ export function validateDesignDocument(document: unknown): ValidationResult {
   validateSchemaVersion(document, issues);
   validateNonEmptyString(document.name, ["name"], issues);
   validateConceptualDesign(document.conceptualDesign, issues);
+  for (const message of stabilityMassErrors(document.stabilityMassModel)) addIssue(issues, ["stabilityMassModel"], message);
   const arrays = validateRequiredArrays(document, issues);
   const aircraft = validateAircraft(document.aircraft, issues);
 
@@ -550,6 +552,7 @@ function validateAnalysisCases(items: readonly unknown[], aircraftId: string | n
     if (item.beta !== undefined) validateFiniteNumber(item.beta, [...path, "beta"], issues);
     if (item.cgX !== undefined) validateFiniteNumber(item.cgX, [...path, "cgX"], issues);
     if (item.cgZ !== undefined) validateFiniteNumber(item.cgZ, [...path, "cgZ"], issues);
+    validateStabilityMass(item, path, issues);
     validateStabilityGeometry(item, path, issues);
     for (const message of stabilityShapeErrors(item.stabilityShape)) addIssue(issues, [...path, "stabilityShape"], message);
     if (item.stabilityShape !== undefined && isRecord(item.stabilityShape) && item.stabilityShape.kind !== "rigid" && item.scope !== "aircraft") addIssue(issues, [...path, "stabilityShape"], "変形形状には全機安定性解析が必要です。");
@@ -580,6 +583,13 @@ function validateStabilityGeometry(item: JsonRecord, path: string[], issues: Val
   if (snapshot && snapshot.id !== item.geometryId) addIssue(issues, [...path, "stabilityGeometry", "id"], "ケースと選択した機体形状が一致しません。");
 }
 
+function validateStabilityMass(item: JsonRecord, path: string[], issues: ValidationIssue[]) {
+  if (item.massModel === undefined) return;
+  const errors = stabilityMassErrors(item.massModel);
+  if (item.scope !== "aircraft") errors.push("質量モデルは全機安定性解析で使用してください。");
+  for (const message of errors) addIssue(issues, [...path, "massModel"], message);
+}
+
 function validateAnalysisResults(items: readonly unknown[], caseIds: ReadonlySet<string>, surfaceIds: ReadonlySet<string>, issues: ValidationIssue[]) {
   const ids = new Set<string>();
   items.forEach((item, index) => {
@@ -594,9 +604,11 @@ function validateAnalysisResults(items: readonly unknown[], caseIds: ReadonlySet
       : surfaceIds;
     const caseId = validateReference(item.caseId, [...path, "caseId"], caseIds, "解析ケース", issues);
     if (isRecord(item.caseSnapshot)) {
+      validateStabilityMass(item.caseSnapshot, [...path, "caseSnapshot"], issues);
       for (const message of stabilityShapeErrors(item.caseSnapshot.stabilityShape)) addIssue(issues, [...path, "caseSnapshot", "stabilityShape"], message);
       validateStabilityGeometry(item.caseSnapshot, [...path, "caseSnapshot"], issues);
     }
+    for (const message of stabilityMassPropertiesErrors(item.massProperties)) addIssue(issues, [...path, "massProperties"], message);
     for (const field of ["clMax", "cdMin", "maxLD", "cm0"]) validateFiniteNumber(item[field], [...path, field], issues);
     validateEnum(item.status, [...path, "status"], ["completed", "not-run", "needs-review"], issues);
     readArray(item.rows, [...path, "rows"], issues).forEach((row, rowIndex) => {

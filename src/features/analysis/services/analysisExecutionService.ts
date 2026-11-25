@@ -9,6 +9,7 @@ import { createAircraftAnalysisMesh } from "./aircraftAnalysisMesh";
 import { createWingAnalysisMesh, type WingAnalysisMesh } from "./wingAnalysisMesh";
 import { createStabilityWingMesh } from "./stabilityShape";
 import { stabilityShapeErrors } from "../model/stabilityShape";
+import { calculateStabilityMass } from "../model/stabilityMass";
 
 export interface ExecuteAnalysisCaseInput {
   analysisCase: AnalysisCase;
@@ -42,6 +43,8 @@ export async function executeAnalysisCase({
   const rows: AnalysisResult["rows"] = [];
   const mesh = createWingAnalysisMesh(aircraft.sections);
   const wholeAircraft = analysisCase.scope === "aircraft";
+  if (analysisCase.massModel !== undefined && !wholeAircraft) throw new Error("質量モデルは全機安定性解析で使用してください。");
+  const massProperties = analysisCase.massModel !== undefined ? calculateStabilityMass(analysisCase.massModel) : undefined;
   if (wholeAircraft && analysisCase.method !== "VLM") throw new Error("Whole-aircraft analysis requires VLM.");
   const shapeErrors = stabilityShapeErrors(analysisCase.stabilityShape, aircraft.span / 2);
   if (shapeErrors.length) throw new Error(shapeErrors.join(" "));
@@ -50,8 +53,8 @@ export async function executeAnalysisCase({
   const aircraftMesh = wholeAircraft ? createAircraftAnalysisMesh(aircraft, createStabilityWingMesh(aircraft, analysisCase.stabilityShape)) : null;
   const selectedPolars = wholeAircraft ? new Map<string, AirfoilPolar>() : selectSectionPolars(aircraft, polars, analysisCase.reynolds);
   const density = airDensityAtAltitude(analysisCase.altitude);
-  const cgX = analysisCase.cgX ?? aircraft.mac / 4;
-  const cgZ = analysisCase.cgZ ?? 0;
+  const cgX = massProperties?.x ?? analysisCase.cgX ?? aircraft.mac / 4;
+  const cgZ = massProperties?.z ?? analysisCase.cgZ ?? 0;
   // Yield before the one-time preparation so cancellation can stop a queued run.
   if (aircraftMesh) {
     await yieldToUserInput();
@@ -84,6 +87,7 @@ export async function executeAnalysisCase({
 
   return {
     id: createId("analysis-result"),
+    ...(massProperties ? { massProperties } : {}),
     caseId: analysisCase.id,
     clMax: Math.max(...rows.map((row) => row.cl)),
     cdMin: Math.min(...rows.map((row) => row.cd)),

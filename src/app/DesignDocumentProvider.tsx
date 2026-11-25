@@ -5,6 +5,7 @@ import type { Airfoil, AirfoilAnalysisRun, AirfoilPolar } from "../features/airf
 import type { CarbonMaterial, StructuralAnalysisResult, StructuralDesign } from "../features/structures/model/types";
 import type { StaticAeroelasticResult } from "../features/aeroelastic/services/staticAeroelasticSolver";
 import type { ConceptualDesign } from "../features/conceptual-design/model/conceptualDesign";
+import type { StabilityMassModel } from "../features/analysis/model/stabilityMass";
 import type { EntityRepository } from "../shared/model";
 import { createDesignDocumentStore, type DesignDocument, type DesignDocumentStore } from "./designDocument";
 import { createDesignDocumentRecoveryRepository, readDesignDocumentRecoveryState, type DesignDocumentRecoveryRepository } from "./designDocumentRecoveryRepository";
@@ -16,6 +17,7 @@ interface DesignDocumentContextValue {
   markDocumentSaved: () => void;
   replaceDocument: (document: DesignDocument) => void;
   updateConceptualDesign: (conceptualDesign: ConceptualDesign) => void;
+  updateStabilityMassModel: (model: StabilityMassModel | undefined) => void;
   saveAirfoil: (airfoil: Airfoil) => void;
   removeAirfoil: (airfoilId: string) => void;
   saveAnalysisCase: (analysisCase: AnalysisCase) => void;
@@ -85,6 +87,7 @@ export function DesignDocumentProvider({ children }: { children: ReactNode }) {
     markDocumentSaved,
     replaceDocument,
     updateConceptualDesign: (conceptualDesign) => commit((store) => store.updateConceptualDesign(conceptualDesign)),
+    updateStabilityMassModel: (model) => commit((store) => store.updateStabilityMassModel(model)),
     saveAirfoil: (airfoil) => commit((store) => store.saveAirfoil(airfoil)),
     removeAirfoil: (airfoilId) => commit((store) => store.removeAirfoil(airfoilId)),
     saveAnalysisCase: (analysisCase) => commit((store) => store.saveAnalysisCase(analysisCase)),
@@ -117,6 +120,7 @@ export function useDesignDocument() {
     markDocumentSaved: context.markDocumentSaved,
     replaceDocument: context.replaceDocument,
     updateConceptualDesign: context.updateConceptualDesign,
+    updateStabilityMassModel: context.updateStabilityMassModel,
     airfoilRepository: createAirfoilRepository(context),
     analysisCaseRepository: createAnalysisCaseRepository(context),
     updateAircraft: context.updateAircraft,

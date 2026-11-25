@@ -16,6 +16,14 @@ const analysisCase = {
 };
 
 describe("analysis case draft", () => {
+  it("validates mass inputs and marks pilot changes for review including legacy cases", () => {
+    const draft = { ...createAnalysisCaseDraft(analysisCase), scope: "aircraft" as const, method: "VLM" as const,
+      massModel: { airframe: { mass: 40, x: 0, z: 0 }, pilot: { mass: 60, x: 1, z: -1 } } };
+    expect(validateAnalysisCaseDraft(draft, new Set(["aircraft-1"])).valid).toBe(true);
+    expect(updateAnalysisCase({ ...analysisCase, scope: "aircraft", method: "VLM", status: "completed" }, draft).status).toBe("needs-review");
+    expect(validateAnalysisCaseDraft({ ...draft, massModel: { ...draft.massModel, pilot: { mass: 0, x: 0, z: 0 } } }, new Set(["aircraft-1"]))).toMatchObject({ valid: false, errors: { massModel: expect.any(String) } });
+    expect(validateAnalysisCaseDraft({ ...draft, scope: "wing" }, new Set(["aircraft-1"]))).toMatchObject({ valid: false, errors: { massModel: expect.any(String) } });
+  });
   it("rejects invalid deformation and protects saved shape points during editing", () => {
     const manual = { ...analysisCase, method: "VLM" as const, scope: "aircraft" as const,
       stabilityShape: { kind: "manual" as const, elasticAxisChordFraction: 0.35,

@@ -1,5 +1,6 @@
 import type { Exporter } from "../../../shared/model";
 import type { AnalysisResult } from "../model/types";
+import { calculatePilotMass } from "../model/stabilityMass";
 
 export interface AnalysisResultExportInput {
   designName: string;
@@ -75,7 +76,17 @@ function createAnalysisCsv(results: readonly AnalysisResult[]) {
   });
   const shapeSection = shapeRows.length ? `\r\n[stability_shapes]\r\nresult_id,shape_kind,fsi_result_id,fsi_created_at,fsi_speed_m_per_s,fsi_alpha_deg\r\n${shapeRows.join("\r\n")}\r\n` : "";
   const deformationSection = deformationRows.length ? `\r\n[manual_deformation]\r\nresult_id,y_m,deflection_m,twist_deg,elastic_axis_chord_fraction\r\n${deformationRows.join("\r\n")}\r\n` : "";
-  return `${polarSection}${spanSection}${wholeSection}${contributionSection}${stabilitySection}${shapeSection}${deformationSection}`;
+  const massRows = results.flatMap((result) => {
+    const properties = result.massProperties;
+    const model = result.caseSnapshot?.massModel;
+    const pilot = model ? calculatePilotMass(model.pilot) : undefined;
+    return properties ? [[result.id, properties.mass, properties.x, properties.z,
+      properties.inertia?.xx, properties.inertia?.yy, properties.inertia?.zz, properties.inertia?.xz,
+      model?.airframe?.mass, model?.airframe?.x, model?.airframe?.z, pilot?.mass, pilot?.x, pilot?.z,
+    ].map((value) => value === undefined ? "" : String(value)).map(escapeCsv).join(",")] : [];
+  });
+  const massSection = massRows.length ? `\r\n[mass_properties]\r\nresult_id,total_mass_kg,cg_x_m,cg_z_m,Ixx_kg_m2,Iyy_kg_m2,Izz_kg_m2,Ixz_tensor_kg_m2,airframe_mass_kg,airframe_cg_x_m,airframe_cg_z_m,pilot_mass_kg,pilot_cg_x_m,pilot_cg_z_m\r\n${massRows.join("\r\n")}\r\n` : "";
+  return `${polarSection}${spanSection}${wholeSection}${contributionSection}${stabilitySection}${shapeSection}${deformationSection}${massSection}`;
 }
 
 export function createDesignSummary({ name, analysisCases, analysisResults }: DesignSummaryInput) {

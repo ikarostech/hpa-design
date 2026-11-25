@@ -22,6 +22,18 @@ const beforeResult: AnalysisResult = { id: "before-result", caseId: before.id, c
   status: "completed", rows: [0, 4].map((alpha) => ({ caseId: before.id, alpha, cl: 0.2 + alpha * 0.1, cm: 0.04 - alpha * 0.02, cd: 0.01, ld: 20, status: "completed" })) };
 
 describe("FsiStabilityWorkspace", () => {
+  it("inherits the pilot tab settings for a new frozen-shape case", async () => {
+    const user = userEvent.setup();
+    const save = vi.fn();
+    const massModel = { airframe: { mass: 40, x: 0, z: 0 }, pilot: { mass: 60, x: 1, z: -1 } };
+    render(<MemoryRouter><JobProvider><FsiStabilityWorkspace aircraft={aircraft} fsiResult={fsi} massModel={massModel}
+      cases={[]} results={[]} polars={[]} analysisCaseRepository={{ list: vi.fn(), get: vi.fn(), save, remove: vi.fn() }} saveAnalysisResult={vi.fn()} /></JobProvider></MemoryRouter>);
+    await user.click(screen.getByRole("button", { name: "解析ケースを作成" }));
+    expect(screen.getByRole("spinbutton", { name: "パイロット質量 (kg)" })).toHaveProperty("value", "60");
+    await user.type(screen.getByRole("textbox", { name: "ケース名" }), "Pilot FSI");
+    await user.click(screen.getByRole("button", { name: "解析ケースを保存" }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ massModel, stabilityShape: expect.objectContaining({ kind: "fsi" }) }));
+  });
   it("automatically freezes the displayed FSI result, runs the case and compares an initial result", async () => {
     const user = userEvent.setup(); const saved = vi.fn();
     const run = vi.fn(async ({ analysisCase }: AircraftAnalysisInput) => ({ ...beforeResult, id: "after-result", caseId: analysisCase.id,
@@ -42,7 +54,7 @@ describe("FsiStabilityWorkspace", () => {
     await user.click(screen.getByRole("button", { name: "解析ケースを保存" }));
     expect(saved).toHaveBeenCalledWith(expect.objectContaining({ speed: 10, alphaStart: 0, alphaEnd: 4,
       stabilityShape: expect.objectContaining({ kind: "fsi", resultId: "fsi", wingMesh: fsi.deformedMesh }) }));
-    await user.click(screen.getByRole("button", { name: "FSI後確認を再実行" }));
+    await user.click(screen.getByRole("button", { name: "FSI後確認を解析" }));
     await waitFor(() => expect(run).toHaveBeenCalledWith(expect.objectContaining({ analysisCase: expect.objectContaining({
       stabilityShape: expect.objectContaining({ resultId: "fsi" }),
     }) }), expect.any(AbortSignal), expect.any(Function)));

@@ -16,13 +16,13 @@ describe("StabilityShapeEditor", () => {
     }
     render(<Harness />);
     await user.selectOptions(screen.getByRole("combobox", { name: "評価形状" }), "manual");
-    await user.clear(screen.getByRole("spinbutton", { name: "点2 たわみ (m)" }));
-    await user.type(screen.getByRole("spinbutton", { name: "点2 たわみ (m)" }), "0.3");
+    await user.clear(screen.getByRole("spinbutton", { name: "点2 たわみ (mm)" }));
+    await user.type(screen.getByRole("spinbutton", { name: "点2 たわみ (mm)" }), "300");
     await user.clear(screen.getByRole("spinbutton", { name: "点2 ねじり (°)" }));
     await user.type(screen.getByRole("spinbutton", { name: "点2 ねじり (°)" }), "-2");
     expect(JSON.parse(screen.getByLabelText("形状データ").textContent!).points[1]).toMatchObject({ deflection: 0.3, twist: -2 });
     await user.click(screen.getByRole("button", { name: "分布点を追加" }));
-    expect(screen.getByRole("spinbutton", { name: "点3 たわみ (m)" })).toBeTruthy();
+    expect(screen.getByRole("spinbutton", { name: "点3 たわみ (mm)" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "点2を削除" }));
     expect(screen.getByRole("alertdialog", { name: "分布点を削除しますか？" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "削除する" }));

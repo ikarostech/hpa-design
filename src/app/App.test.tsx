@@ -14,6 +14,27 @@ afterEach(() => {
 });
 
 describe("App routes", () => {
+  it("saves pilot settings in the new tab and inherits them when creating a stability case", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "localStorage", "get").mockReturnValue(new MemoryStorage());
+    window.location.hash = "#/stability/pilot";
+    render(<ApplicationRouter><App /></ApplicationRouter>);
+    await screen.findByRole("heading", { name: "パイロット" }, { timeout: 10_000 });
+    await user.click(screen.getByRole("checkbox", { name: "パイロット込みの質量モデルを使用" }));
+    for (const [label, value] of [["パイロット質量 (kg)", "60"]]) {
+      await user.type(screen.getByRole("spinbutton", { name: label }), value);
+    }
+    await user.click(screen.getByRole("button", { name: "パイロット設定を保存" }));
+    await user.click(screen.getByRole("tab", { name: "尾翼設計" }));
+    await screen.findByRole("heading", { name: "尾翼設計" });
+    await user.click(screen.getByRole("tab", { name: "パイロット" }));
+    expect(await screen.findByRole("spinbutton", { name: "パイロット質量 (kg)" })).toHaveProperty("value", "60");
+    await user.click(screen.getByRole("tab", { name: "安定性解析" }));
+    await screen.findByRole("heading", { name: "安定性設計" }, { timeout: 10_000 });
+    await user.click(await screen.findByRole("button", { name: "解析ケースを作成" }));
+    expect(screen.getByRole("spinbutton", { name: "パイロット質量 (kg)" })).toHaveProperty("value", "60");
+    expect(screen.getByText(/全機重心は未算出/)).toBeTruthy();
+  }, 20_000);
   it("automatically applies tail edits and retains them across tab and navigation changes", async () => {
     const user = userEvent.setup();
     vi.spyOn(window, "localStorage", "get").mockReturnValue(new MemoryStorage());

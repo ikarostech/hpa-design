@@ -1,10 +1,25 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Pencil } from "lucide-react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RowActions } from "./RowActions";
 
+afterEach(cleanup);
+
 describe("RowActions", () => {
+  it("offers an entity-specific cancellation action while analysis is running", async () => {
+    const cancel = vi.fn();
+    render(<RowActions entityLabel="実行中ケース" cancel={{ onAction: cancel }} />);
+    await userEvent.click(screen.getByRole("button", { name: "実行中ケースの解析をキャンセル" }));
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+  it("offers initial analysis separately from rerunning a saved case", async () => {
+    const run = vi.fn();
+    render(<RowActions entityLabel="初回ケース" run={{ onAction: run }} />);
+    await userEvent.click(screen.getByRole("button", { name: "初回ケースを解析" }));
+    expect(run).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "初回ケースを解析" }).title).toBe("解析を実行");
+  });
   it("renders standard and custom actions in the prescribed order with entity-aware labels", async () => {
     const user = userEvent.setup();
     const onRowClick = vi.fn();
