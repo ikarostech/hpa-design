@@ -9,7 +9,6 @@
 
 ## Test-driven development
 
-- Use the repository `tdd` skill (`$tdd` in `.agents/skills/tdd`) by default for changes that add or correct executable behavior.
 - Work in small observable behavior slices using Red -> Green -> Refactor:
   1. Red: add or update the smallest meaningful test and run it.
   2. Green: make the smallest production change that satisfies the test.

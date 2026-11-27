@@ -272,7 +272,7 @@ src/
 
 ## TDDとテスト配置
 
-実装は `.agents/skills/tdd` に従い、各SliceをRed → Green → Refactorで進める。
+実装は各SliceをRed → Green → Refactorで進める。
 
 - 単体試験は実装と同じ場所の `*.test.ts` / `*.test.tsx` に置く。
 - 荷重移送とメッシュ変形は純粋関数として直接試験する。

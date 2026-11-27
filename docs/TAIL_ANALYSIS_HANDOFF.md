@@ -131,7 +131,7 @@
 - リポジトリは `D:/github/hpa-design`。現在多数の変更と未追跡ファイルが残っている。2026-09-27の `git status --short` で確認済み。既存変更を保存し、リセットや上書きをしない。
 - 本チャットではコミットを実行していない。次の着手時は現物と差分を確認する。
 - `AGENTS.md`、`docs/ARCHITECTURE.md`、`docs/UI_DESIGN.md` に従う。依存方向は `app -> pages -> features -> shared`。
-- 実装時は `.agents/skills/tdd/SKILL.md` に従って、小さいRed→Green→Refactorで進める。
+- 実装時は小さいRed→Green→Refactorで進める。
 - 既存のshared/model契約を利用する。新しい共有インターフェースの種類が必要な場合はAGENTS.mdの確認ルールを適用する。
 - ローカル編集は `apply_patch` を使用する。
 - TypeScript変更の完了前に全テストとビルドを実行する。UI変更はブラウザ確認も行う。
