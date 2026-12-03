@@ -1,3 +1,4 @@
+import { Input, Select } from "@/shared/ui/FormControls";
 import { useEffect, useMemo, useState } from "react";
 import type { AnalysisCase, AnalysisResult } from "../features/analysis/model/types";
 import { formatAnalysisNumber } from "../features/analysis/services/analysisResultExporter";
@@ -67,10 +68,10 @@ export function ResultsPage({ cases, results, structuralResults }: ResultsPagePr
   return <PageTemplate title="結果" description="空力解析と構造解析の結果を比較し、翼幅方向の分布をまとめて確認します。">
     <div className="space-y-5">
       <div className="grid gap-4 md:grid-cols-5">
-        <MetricCard label="CLmax" value={resultForView ? formatAnalysisNumber(resultForView.clMax, 3) : "-"} />
-        <MetricCard label="CDmin" value={resultForView ? formatAnalysisNumber(resultForView.cdMin, 6) : "-"} />
-        <MetricCard label="最大 L/D" value={resultForView ? formatAnalysisNumber(resultForView.maxLD, 2) : "-"} />
-        <MetricCard label="Cm0" value={resultForView ? formatAnalysisNumber(resultForView.cm0, 4) : "-"} />
+        <MetricCard label="CLmax" value={resultForView ? formatAnalysisNumber(resultForView.clMax, 3) : "—"} />
+        <MetricCard label="CDmin" value={resultForView ? formatAnalysisNumber(resultForView.cdMin, 6) : "—"} />
+        <MetricCard label="最大 L/D" value={resultForView ? formatAnalysisNumber(resultForView.maxLD, 2) : "—"} />
+        <MetricCard label="Cm0" value={resultForView ? formatAnalysisNumber(resultForView.cm0, 4) : "—"} />
         <MetricCard label="実行状態" value={analysisStatusLabel(resultForView?.status ?? "not-run")} />
       </div>
       <Card><CardHeader><h2 className="font-semibold text-slate-950">結果グラフ</h2></CardHeader><CardBody><PolarCharts data={chartData} series={chartSeries} mode="analysis" /></CardBody></Card>
@@ -78,12 +79,12 @@ export function ResultsPage({ cases, results, structuralResults }: ResultsPagePr
         <CardHeader className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="font-semibold text-slate-950">空力・構造 統合結果</h2><p className="mt-1 text-sm text-slate-500">空力解析と、その荷重を使用した構造解析の結果をまとめて確認します。</p></div>
           <div className="flex flex-wrap gap-2">
-            {aerodynamicRows.length ? <select aria-label="空力運用点" value={selectedAerodynamicRow?.alpha ?? ""} onChange={(event) => setSelectedAerodynamicAlpha(Number(event.target.value))} className="h-9 rounded border bg-white px-3 text-sm">
+            {aerodynamicRows.length ? <Select aria-label="空力運用点" value={selectedAerodynamicRow?.alpha ?? ""} onChange={(event) => setSelectedAerodynamicAlpha(Number(event.target.value))} className="h-9 rounded border bg-white text-sm">
               {aerodynamicRows.map((row) => <option key={row.alpha} value={row.alpha}>α {row.alpha.toFixed(1)}° / CL {row.cl.toFixed(3)} / CD {row.cd.toFixed(5)}</option>)}
-            </select> : null}
-            {structuralResults.length ? <select aria-label="構造解析結果" value={selectedStructuralResult?.id ?? ""} onChange={(event) => setSelectedStructuralResultId(event.target.value)} className="h-9 rounded border bg-white px-3 text-sm">
+            </Select> : null}
+            {structuralResults.length ? <Select aria-label="構造解析結果" value={selectedStructuralResult?.id ?? ""} onChange={(event) => setSelectedStructuralResultId(event.target.value)} className="h-9 rounded border bg-white text-sm">
               {structuralResults.map((result) => <option key={result.id} value={result.id}>{result.designSnapshot.name} / {result.loadCaseSnapshot.name} / {new Date(result.createdAt).toLocaleString("ja-JP")}</option>)}
-            </select> : null}
+            </Select> : null}
           </div>
         </CardHeader>
         <CardBody>{selectedStructuralResult ? <div className="space-y-4">
@@ -99,7 +100,7 @@ export function ResultsPage({ cases, results, structuralResults }: ResultsPagePr
 
 function AnalysisResultComparison({ results, cases, resultView }: { results: readonly AnalysisResult[]; cases: readonly AnalysisCase[]; resultView: ResultViewController<string> }) {
   const displayed = new Set(resultView.state.displayedResultIds);
-  return <Card><CardHeader><h2 className="font-semibold text-slate-950">比較する結果</h2><p className="mt-1 text-sm text-slate-500">表示を複数選ぶとグラフを比較できます。指標と表は選択中の解析ケースに従います。</p></CardHeader><CardBody className="space-y-2">{results.length ? results.map((result) => <div key={result.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-md border border-slate-200 px-3 py-2 text-sm"><input type="checkbox" checked={displayed.has(result.id)} aria-label={`${result.id}を比較に表示`} onChange={() => displayed.has(result.id) ? resultView.hide(result.id) : resultView.show(result.id)} /><span>{cases.find((analysisCase) => analysisCase.id === result.caseId)?.name ?? result.caseId}</span><span>CLmax {formatAnalysisNumber(result.clMax, 3)} / L/D {formatAnalysisNumber(result.maxLD, 2)}</span></div>) : <p className="text-sm text-slate-500">比較できる解析結果はまだありません。</p>}</CardBody></Card>;
+  return <Card><CardHeader><h2 className="font-semibold text-slate-950">比較する結果</h2><p className="mt-1 text-sm text-slate-500">表示を複数選ぶとグラフを比較できます。指標と表は選択中の解析ケースに従います。</p></CardHeader><CardBody className="space-y-2">{results.length ? results.map((result) => <div key={result.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-md border border-slate-200 px-3 py-2 text-sm"><Input type="checkbox" checked={displayed.has(result.id)} aria-label={`${result.id}を比較に表示`} onChange={() => displayed.has(result.id) ? resultView.hide(result.id) : resultView.show(result.id)} /><span>{cases.find((analysisCase) => analysisCase.id === result.caseId)?.name ?? result.caseId}</span><span>CLmax {formatAnalysisNumber(result.clMax, 3)} / L/D {formatAnalysisNumber(result.maxLD, 2)}</span></div>) : <p className="text-sm text-slate-500">比較できる解析結果はまだありません。</p>}</CardBody></Card>;
 }
 
 function IntegratedResultSummary({ aerodynamicResult, alphaDegrees, structuralResult }: { aerodynamicResult: AnalysisResult | undefined; alphaDegrees?: number; structuralResult: StructuralAnalysisResult }) {
@@ -111,7 +112,7 @@ function IntegratedResultSummary({ aerodynamicResult, alphaDegrees, structuralRe
       <span className="text-slate-500">構造荷重: {structuralResult.loadCaseSnapshot.name}</span>
     </div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <MetricCard label="空力結果" value={aerodynamicResult?.caseSnapshot?.name ?? aerodynamicResult?.caseId ?? "-"} detail={aerodynamicResult ? `CLmax ${formatAnalysisNumber(aerodynamicResult.clMax, 3)} / CDmin ${formatAnalysisNumber(aerodynamicResult.cdMin, 5)}` : "未選択"} />
+      <MetricCard label="空力結果" value={aerodynamicResult?.caseSnapshot?.name ?? aerodynamicResult?.caseId ?? "—"} detail={aerodynamicResult ? `CLmax ${formatAnalysisNumber(aerodynamicResult.clMax, 3)} / CDmin ${formatAnalysisNumber(aerodynamicResult.cdMin, 5)}` : "未選択"} />
       <MetricCard label="構造設計" value={structuralResult.designSnapshot.name} detail={structuralResult.loadCaseSnapshot.name} />
       <MetricCard label="最小安全率" value={formatAnalysisNumber(structuralResult.summary.minReserveFactor, 2)} detail={`${structuralResult.summary.governingPosition.toFixed(2)} m / ${displayFailureMode(structuralResult.summary.governingMode)}`} />
       <MetricCard label="最大変形" value={`${(structuralResult.summary.maxDeflection * 1000).toFixed(1)} mm`} detail={`ねじれ ${structuralResult.summary.maxTwist.toFixed(2)}°`} />

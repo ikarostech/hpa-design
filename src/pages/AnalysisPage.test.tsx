@@ -100,11 +100,19 @@ describe("AnalysisPage", () => {
   it("selects a primary result independently of chart visibility", async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><JobProvider><AnalysisPage aircraft={aircraft} cases={cases} results={results} polars={[]} analysisCaseRepository={{ list: vi.fn(), get: vi.fn(), save: vi.fn(), remove: vi.fn() }} saveAnalysisResult={vi.fn()} /></JobProvider></MemoryRouter>);
-    await user.click(screen.getByRole("radio", { name: "Climbを主結果にする" }));
+    await user.click(screen.getByRole("cell", { name: "Climb" }));
     expect(screen.getByRole("radio", { name: "Climbを主結果にする" })).toHaveProperty("checked", true);
     expect(screen.getByRole("checkbox", { name: "Climbをグラフに表示" })).toHaveProperty("checked", false);
     await user.click(screen.getByRole("button", { name: "Cruiseを詳細表示" }));
+    const detail = screen.getByRole("dialog", { name: "解析ケース詳細" });
+    expect(within(detail).getByText("Cruise")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Climbを主結果にする" })).toHaveProperty("checked", true);
+    await user.click(within(detail).getByRole("button", { name: "解析ケース詳細を閉じる" }));
+    await user.click(screen.getByRole("checkbox", { name: "Cruiseをグラフに表示" }));
+    expect(screen.getByRole("radio", { name: "Climbを主結果にする" })).toHaveProperty("checked", true);
+    await user.click(screen.getByRole("radio", { name: "Cruiseを主結果にする" }));
+    expect(screen.getByRole("radio", { name: "Cruiseを主結果にする" })).toHaveProperty("checked", true);
+    expect(screen.getByRole("checkbox", { name: "Cruiseをグラフに表示" })).toHaveProperty("checked", false);
   });
   it("keeps FSI cases out of initial stability design and offers only rigid/manual shapes", async () => {
     const user = userEvent.setup();
@@ -192,6 +200,11 @@ describe("AnalysisPage", () => {
     expect(screen.getByText("横力微係数 CYβ")).toBeTruthy();
     expect(screen.getByText(/動安定性は未評価/)).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Crβ (/rad)" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "解析ケース詳細を閉じる" }));
+    await user.click(screen.getByRole("checkbox", { name: "Climbをグラフに表示" }));
+    expect(screen.getByRole("radio", { name: "Climbを主結果にする" })).toHaveProperty("checked", true);
+    expect(screen.getByText(/全機質量: 100.00/)).toBeTruthy();
+    expect(screen.queryByRole("figure", { name: "縦安定・トリム Cm - α" })).toBeNull();
   });
   it("creates a whole-aircraft VLM case with a sideslip input", async () => {
     const user = userEvent.setup();

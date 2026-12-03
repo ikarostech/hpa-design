@@ -1,3 +1,4 @@
+import { Input } from "@/shared/ui/FormControls";
 import type { ReactNode } from "react";
 import type { MultiSelection } from "@/shared/model";
 import type { Airfoil, AirfoilPolar } from "../model/types";
@@ -45,7 +46,7 @@ export function AirfoilTargetTable({
             return (
               <tr key={airfoil.id} className={isSelected ? "bg-blue-50/60" : undefined}>
                 <td className="px-2 py-3">
-                  <input
+                  <Input
                     type="checkbox"
                     className="h-4 w-4 rounded border-slate-300 text-blue-600"
                     checked={isAnalysisTarget}

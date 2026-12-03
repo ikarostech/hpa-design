@@ -1,3 +1,5 @@
+import { SaveStateNotice } from "@/shared/ui/SaveStateNotice";
+import { Input } from "@/shared/ui/FormControls";
 import { Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { AircraftGeometry } from "../features/aircraft/model/types";
@@ -45,7 +47,7 @@ export function ConceptualDesignPage({ conceptualDesign, aircraft, onSave }: Con
         <Button variant="secondary" disabled={!dirty} onClick={() => setDraft(conceptualDesign)}>キャンセル</Button>
         <Button disabled={!dirty || !validation.valid} onClick={() => validation.valid && onSave(draft)}><Save size={16} />保存</Button>
       </>}
-      notices={!validation.valid ? <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">0より大きい値を入力してから保存してください。</div> : undefined}
+      notices={<><SaveStateNotice mode="manual" dirty={dirty} valid={validation.valid} />{!validation.valid ? <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">0より大きい値を入力してから保存してください。</div> : null}</>}
     >
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card>
@@ -102,7 +104,7 @@ export function ConceptualDesignPage({ conceptualDesign, aircraft, onSave }: Con
 }
 
 function NumberField({ label, unit, step, help, value, error, onChange }: { label: string; unit: string; step: number; help: string; value: number; error?: string; onChange: (value: number) => void }) {
-  return <label className="block text-sm font-medium text-slate-700">{label}<span className="relative mt-1 block"><input aria-label={label} aria-invalid={Boolean(error)} type="number" min="0" step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} className="w-full rounded-md border border-slate-200 px-3 py-2 pr-14 text-sm outline-none focus:border-blue-400" /><span className="absolute right-3 top-2 text-sm text-slate-400">{unit}</span></span><span className={`mt-1 block text-xs ${error ? "text-red-700" : "text-slate-500"}`}>{error ?? help}</span></label>;
+  return <label className="block text-sm font-medium text-slate-700">{label}<span className="relative mt-1 block"><Input aria-label={label} aria-invalid={Boolean(error)} type="number" min="0" step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} className="w-full rounded-md border border-slate-200 pr-14 text-sm outline-none focus:border-blue-400" /><span className="absolute right-3 top-2 text-sm text-slate-400">{unit}</span></span><span className={`mt-1 block text-xs ${error ? "text-red-700" : "text-slate-500"}`}>{error ?? help}</span></label>;
 }
 
 function ReadValue({ label, value }: { label: string; value: string }) {

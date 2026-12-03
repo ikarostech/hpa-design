@@ -1,8 +1,15 @@
-import { Download, Play } from "lucide-react";
+import type { InspectorState } from "../../../shared/model";
+import { InspectorDrawer } from "../../../shared/ui/inspector/InspectorDrawer";
+import { Input, Select } from "@/shared/ui/FormControls";
+import { Play } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import type { AircraftGeometry } from "../../aircraft/model/types";
 import type { CarbonMaterial, StructuralDesign } from "../../structures/model/types";
 import type { AirfoilPolar } from "../../airfoils/model/types";
+import { ResultHistoryTable } from "../../../shared/ui/table/ResultHistoryTable";
+import { useResultView } from "../../../shared/ui/table/useResultView";
+import { RowActions } from "../../../shared/ui/table/RowActions";
+import { AeroelasticComparison } from "./AeroelasticComparison";
 import { Badge } from "../../../shared/ui/Badge";
 import { Button } from "../../../shared/ui/Button";
 import { Card, CardBody, CardHeader } from "../../../shared/ui/Card";
@@ -47,10 +54,14 @@ export function AeroelasticAnalysisPanel({
   const [speed, setSpeed] = useState(7.4);
   const [density, setDensity] = useState(1.225);
   const [elasticAxis, setElasticAxis] = useState(0.4);
+  const [inspector, setInspector] = useState<InspectorState<string>>({ open: false, mode: "detail", targetId: null });
   const [localResult, setLocalResult] = useState<StaticAeroelasticResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const design = structuralDesigns.find((item) => item.id === designId) ?? structuralDesigns[0];
-  const result = localResult ?? results[0];
+  const availableResults = localResult ? [localResult, ...results.filter((item) => item.id !== localResult.id)] : results;
+  const detail = availableResults.find((item) => item.id === inspector.targetId);
+  const view = useResultView(availableResults.map((item) => item.id));
+  const result = availableResults.find((item) => item.id === view.state.primaryResultId);
   const runningJob = jobs.jobs.find((job): job is AeroelasticJob => job.kind === "aeroelastic-analysis" && job.status === "running");
   const unavailableReason = !design
     ? "先に構造設計を作成してください。"
@@ -90,6 +101,8 @@ export function AeroelasticAnalysisPanel({
           : { mode, targetLift, minimumAlpha, maximumAlpha },
       }, nextController.signal, (progress) => jobs.updateJob<AeroelasticJob>(jobId, { progress }));
       setLocalResult(next);
+      view.setPrimary(next.id);
+      view.show(next.id);
       onSaveResult(next);
       jobs.completeJob<AeroelasticJob>(jobId, { result: next, progress: { completed: next.iterations.length, total: next.iterations.length, message: "連成解析が完了しました" } });
     } catch (cause) {
@@ -115,8 +128,8 @@ export function AeroelasticAnalysisPanel({
         {runningJob ? <div role="status" aria-live="polite" className="space-y-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800"><div className="flex justify-between gap-3"><span>{runningJob.progress?.message ?? "連成解析を実行中…"}</span><span>{progressPercent(runningJob)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-blue-100"><div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${progressPercent(runningJob)}%` }} /></div></div> : null}
         {error ? <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="構造設計"><select value={design?.id ?? ""} onChange={(event) => setDesignId(event.target.value)}>{structuralDesigns.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-          <Field label="解析モード"><select value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}><option value="fixed-alpha">固定迎角</option><option value="target-lift">目標揚力トリム</option></select></Field>
+          <Field label="構造設計"><Select value={design?.id ?? ""} onChange={(event) => setDesignId(event.target.value)}>{structuralDesigns.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></Field>
+          <Field label="解析モード"><Select value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}><option value="fixed-alpha">固定迎角</option><option value="target-lift">目標揚力トリム</option></Select></Field>
           <NumberField label="速度 (m/s)" value={speed} onChange={setSpeed} />
           <NumberField label="空気密度 (kg/m³)" value={density} step="0.001" onChange={setDensity} />
           <NumberField label="弾性軸位置 (x/c)" value={elasticAxis} step="0.01" onChange={setElasticAxis} />
@@ -127,6 +140,19 @@ export function AeroelasticAnalysisPanel({
       </CardBody>
     </Card>
 
+    {availableResults.length ? <>
+      <ResultHistoryTable title="連成解析結果一覧" items={availableResults} getId={(item) => item.id} getLabel={resultLabel} view={view}
+        headers={<><th>速度 (m/s)</th><th>迎角 (°)</th><th>状態</th></>}
+        renderCells={(item) => <><td>{item.speed.toFixed(2)}</td><td>{item.alphaDegrees.toFixed(2)}</td><td>{statusLabel(item.status)}</td></>}
+        renderActions={(item) => <RowActions entityLabel={resultLabel(item)} detail={{ onAction: () => setInspector({ open: true, mode: "detail", targetId: item.id }) }} export={{ options: [
+          { key: "csv", label: "CSV", onAction: () => download(`${item.id}.csv`, createAeroelasticResultCsv(item), "text/csv;charset=utf-8") },
+          { key: "markdown", label: "Markdown", onAction: () => download(`${item.id}.md`, createAeroelasticResultSummary(item), "text/markdown;charset=utf-8") },
+        ] }} />} />
+      <AeroelasticComparison results={availableResults.filter((item) => view.state.displayedResultIds.includes(item.id))} />
+    </> : null}
+    <InspectorDrawer open={inspector.open && Boolean(detail)} title="連成解析結果詳細" subtitle={detail ? resultLabel(detail) : undefined} closeLabel="連成解析結果詳細を閉じる" backLabel="連成解析結果一覧に戻る" onClose={() => setInspector((current) => ({ ...current, open: false }))}>
+      {detail ? <dl className="space-y-3 text-sm"><dt className="text-slate-500">構造案</dt><dd>{detail.structuralResult.designSnapshot.name}</dd><dt className="text-slate-500">速度</dt><dd>{detail.speed.toFixed(2)} m/s</dd><dt className="text-slate-500">迎角</dt><dd>{detail.alphaDegrees.toFixed(2)}°</dd><dt className="text-slate-500">収束状態</dt><dd>{statusLabel(detail.status)}</dd><dt className="text-slate-500">最大たわみ</dt><dd>{(detail.structuralResult.summary.maxDeflection * 1000).toFixed(1)} mm</dd><dt className="text-slate-500">最大ねじれ</dt><dd>{detail.structuralResult.summary.maxTwist.toFixed(2)}°</dd></dl> : null}
+    </InspectorDrawer>
     {result ? <AeroelasticResultView result={result} polars={polars} extension={renderResultExtension?.(result)} /> : <><Card><CardBody><p className="py-8 text-center text-sm text-slate-500">連成解析結果はまだありません。</p></CardBody></Card>{renderResultExtension?.(undefined)}</>}
   </div>;
 }
@@ -140,10 +166,10 @@ function AeroelasticResultView({ result, polars, extension }: { result: StaticAe
       <MetricCard label="CL / CDi" value={`${result.cl.toFixed(4)} / ${result.cdi.toFixed(5)}`} />
       <MetricCard label="Cm" value={result.cm.toFixed(4)} />
       <MetricCard label="総揚力" value={`${result.totalLift.toFixed(1)} N`} />
-      <MetricCard label="翼型抗力係数 CDp（推定）" value={performance.available ? performance.profileCd.toFixed(5) : "-"} />
-      <MetricCard label="推定総抗力" value={performance.available ? `${performance.totalDrag.toFixed(1)} N` : "-"} />
-      <MetricCard label="推定 L/D" value={performance.available ? performance.liftToDrag.toFixed(2) : "-"} detail="Polar の Cd と連成解析の CDi から推定" />
-      <MetricCard label="最大たわみ" value={`${result.structuralResult.summary.maxDeflection.toFixed(4)} m`} />
+      <MetricCard label="翼型抗力係数 CDp（推定）" value={performance.available ? performance.profileCd.toFixed(5) : "—"} />
+      <MetricCard label="推定総抗力" value={performance.available ? `${performance.totalDrag.toFixed(1)} N` : "—"} />
+      <MetricCard label="推定 L/D" value={performance.available ? performance.liftToDrag.toFixed(2) : "—"} detail="Polar の Cd と連成解析の CDi から推定" />
+      <MetricCard label="最大たわみ" value={`${(result.structuralResult.summary.maxDeflection * 1000).toFixed(1)} mm`} />
       <MetricCard label="最大ねじれ" value={`${result.structuralResult.summary.maxTwist.toFixed(2)}°`} />
       <MetricCard label="最小安全率" value={formatFinite(result.structuralResult.summary.minReserveFactor, 2)} detail={`${result.structuralResult.summary.governingPosition.toFixed(2)} m / ${result.structuralResult.summary.governingMode}`} />
       <MetricCard label="収束反復" value={`${result.iterations.length} 回`} />
@@ -151,7 +177,7 @@ function AeroelasticResultView({ result, polars, extension }: { result: StaticAe
     <p className="text-xs text-slate-500">推定 L/D は現在の翼型 Polar を変形後の局所迎角で補間した概算です。Reynolds 数の補正は行わず、保存済みの連成荷重と強度評価には反映していません。</p>
     {!performance.available ? <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{performanceUnavailableMessage(performance.reason)}</p> : performance.usesReviewPolar ? <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">要確認の Polar を含むため、推定 L/D を確認してください。</p> : null}
     <Card>
-      <CardHeader className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><h3 className="font-semibold text-slate-950">連成結果</h3><Badge tone={result.status === "converged" ? "green" : "amber"}>{statusLabel(result.status)}</Badge>{result.reviewStatus === "needs-review" ? <Badge tone="amber">要確認</Badge> : null}</div><div className="flex gap-2"><Button variant="secondary" size="sm" aria-label="連成結果をCSV出力" onClick={() => download(`${result.id}.csv`, createAeroelasticResultCsv(result), "text/csv;charset=utf-8")}><Download size={15} />CSV</Button><Button variant="secondary" size="sm" aria-label="連成結果をMarkdown出力" onClick={() => download(`${result.id}.md`, createAeroelasticResultSummary(result), "text/markdown;charset=utf-8")}><Download size={15} />Markdown</Button></div></CardHeader>
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><h3 className="font-semibold text-slate-950">連成結果</h3><Badge tone={result.status === "converged" ? "green" : "amber"}>{statusLabel(result.status)}</Badge>{result.reviewStatus === "needs-review" ? <Badge tone="amber">要確認</Badge> : null}</div></CardHeader>
       <CardBody className="space-y-4">
         <WingDeformationPreview result={result} />
         {result.warnings.map((warning) => <p key={warning} className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{warning}</p>)}
@@ -192,7 +218,7 @@ function Field({ label, children }: { label: string; children: React.ReactElemen
 }
 
 function NumberField({ label, value, step, onChange }: { label: string; value: number; step?: string; onChange: (value: number) => void }) {
-  return <Field label={label}><input type="number" step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} /></Field>;
+  return <Field label={label}><Input type="number" step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} /></Field>;
 }
 
 function statusLabel(status: StaticAeroelasticResult["status"]) { return status === "converged" ? "収束" : status === "max-iterations" ? "最大反復" : "発散"; }
@@ -208,3 +234,5 @@ function performanceUnavailableMessage(reason: "missing-polar" | "ambiguous-pola
 }
 function createId(prefix: string) { return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`; }
 function download(filename: string, content: string, type: string) { const url = URL.createObjectURL(new Blob([content], { type })); const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url); }
+
+function resultLabel(result: StaticAeroelasticResult) { return `${result.id} / ${new Date(result.createdAt).toLocaleString("ja-JP")}`; }

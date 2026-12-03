@@ -1,3 +1,5 @@
+import { SaveStateNotice } from "@/shared/ui/SaveStateNotice";
+import { Input } from "@/shared/ui/FormControls";
 import { Save, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormController, ValidationIssue } from "@/shared/model";
@@ -116,10 +118,10 @@ export function AirfoilEditorDrawer({ mode, airfoil, open, onClose, onSave }: Ai
       closeLabel="編集を閉じる"
       backLabel="一覧に戻る"
       onClose={onClose}
-      footer={<div className="flex justify-end gap-2">
+      footer={<div className="space-y-2"><SaveStateNotice mode="manual" /><div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>キャンセル</Button>
         <Button disabled={!valid} onClick={formController.submit}><Save size={16} />保存</Button>
-      </div>}
+      </div></div>}
     >
         <div className="space-y-4">
           {mode === "import-dat" || mode === "reapply-dat" ? (
@@ -128,24 +130,24 @@ export function AirfoilEditorDrawer({ mode, airfoil, open, onClose, onSave }: Ai
                 .dat ファイル
                 <span className="mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-slate-300 px-3 py-3 text-sm font-normal text-slate-600 hover:border-blue-400 hover:bg-blue-50">
                   <Upload size={16} /> ファイルを選択
-                  <input className="sr-only" type="file" accept=".dat,.txt,text/plain" onChange={(event) => void loadFile(event.target.files?.[0])} />
+                  <Input className="sr-only" type="file" accept=".dat,.txt,text/plain" onChange={(event) => void loadFile(event.target.files?.[0])} />
                 </span>
               </label>
               <TextArea label="または座標を貼り付け" value={form.datText} onChange={(value) => update("datText", value)} />
               {datState?.valid ? <ImportSummary format={datState.format} points={datState.pointCount} issues={datState.issues} /> : null}
               {(mode === "import-dat" || mode === "reapply-dat") && error ? <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
-              <Input label="翼型名" value={form.name} placeholder={datState?.valid ? datState.suggestedName : "ファイル名を使用"} onChange={(value) => update("name", value)} />
+              <TextField label="翼型名" value={form.name} placeholder={datState?.valid ? datState.suggestedName : "ファイル名を使用"} onChange={(value) => update("name", value)} />
               {mode === "reapply-dat" ? <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">保存すると、この翼型を使用する Polar と解析結果は「要確認」になり、再解析が必要です。</p> : null}
             </>
           ) : mode === "create-naca" ? (
             <>
-              <Input label="NACA 4桁" value={form.nacaCode} inputMode="numeric" placeholder="2412" onChange={(value) => update("nacaCode", value.replace(/\s/g, ""))} />
+              <TextField label="NACA 4桁" value={form.nacaCode} inputMode="numeric" placeholder="2412" onChange={(value) => update("nacaCode", value.replace(/\s/g, ""))} />
               <p className="text-xs text-slate-500">1桁目: 最大キャンバー、2桁目: その位置、末尾2桁: 最大厚み比。例: 2412</p>
               {nacaState && !nacaState.valid ? <p className="text-sm text-red-700">{nacaState.error}</p> : null}
             </>
           ) : (
             <>
-              <Input label="翼型名" value={form.name} onChange={(value) => update("name", value)} />
+              <TextField label="翼型名" value={form.name} onChange={(value) => update("name", value)} />
               <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">形状座標は保持されます。座標を差し替える場合は .dat から新しく作成してください。</p>
             </>
           )}
@@ -164,8 +166,8 @@ function isSameForm(left: AirfoilFormState, right: AirfoilFormState) {
   return Object.keys(left).every((key) => left[key as keyof AirfoilFormState] === right[key as keyof AirfoilFormState]);
 }
 
-function Input({ label, value, placeholder, inputMode, onChange }: { label: string; value: string; placeholder?: string; inputMode?: "numeric"; onChange: (value: string) => void }) {
-  return <label className="block text-sm font-medium text-slate-700">{label}<input className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-400" value={value} placeholder={placeholder} inputMode={inputMode} onChange={(event) => onChange(event.target.value)} /></label>;
+function TextField({ label, value, placeholder, inputMode, onChange }: { label: string; value: string; placeholder?: string; inputMode?: "numeric"; onChange: (value: string) => void }) {
+  return <label className="block text-sm font-medium text-slate-700">{label}<Input className="mt-1 w-full rounded-md border border-slate-200 text-sm outline-none focus:border-blue-400" value={value} placeholder={placeholder} inputMode={inputMode} onChange={(event) => onChange(event.target.value)} /></label>;
 }
 
 function TextArea({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {

@@ -71,7 +71,7 @@ export function AircraftPreview({ lift = false, geometry, selectedSectionId = nu
         return <g key={section.id}>
           <path data-testid="planform-section" d={`M ${planX(section.yPosition)} ${planY(section.xOffset)} L ${planX(section.yPosition)} ${planY(section.xOffset + section.chord)}`} className={cn(styles.sectionLine, selected && styles.selectedLine)} />
           {section.yPosition > 0 ? <path d={`M ${planX(section.yPosition, -1)} ${planY(section.xOffset)} L ${planX(section.yPosition, -1)} ${planY(section.xOffset + section.chord)}`} className={cn(styles.sectionLine, selected && styles.selectedLine)} /> : null}
-          <g role="button" tabIndex={0} aria-label={`上面図のSection ${index + 1}を選択`} aria-current={selected ? "true" : undefined} onClick={() => selectSection(section.id)} onKeyDown={(event) => selectWithKeyboard(event, section.id)} className={styles.sectionHandle}>
+          <g role="button" tabIndex={0} aria-label={`上面図の断面${index + 1}を選択`} aria-current={selected ? "true" : undefined} onClick={() => selectSection(section.id)} onKeyDown={(event) => selectWithKeyboard(event, section.id)} className={styles.sectionHandle}>
             <circle cx={planX(section.yPosition)} cy={sparY} r={12} className={styles.hitTarget} />
             <circle cx={planX(section.yPosition)} cy={sparY} r={selected ? 6 : 4} className={cn(styles.sectionPoint, selected && styles.selectedPoint)} />
           </g>
@@ -86,7 +86,7 @@ export function AircraftPreview({ lift = false, geometry, selectedSectionId = nu
         const selected = section.id === selectedSectionId;
         const x = frontX(section.yPosition);
         const y = frontY(section.zPosition);
-        return <g key={section.id} role="button" tabIndex={0} aria-label={`正面図のSection ${index + 1}を選択`} aria-current={selected ? "true" : undefined} onClick={() => selectSection(section.id)} onKeyDown={(event) => selectWithKeyboard(event, section.id)} className={styles.sectionHandle}>
+        return <g key={section.id} role="button" tabIndex={0} aria-label={`正面図の断面${index + 1}を選択`} aria-current={selected ? "true" : undefined} onClick={() => selectSection(section.id)} onKeyDown={(event) => selectWithKeyboard(event, section.id)} className={styles.sectionHandle}>
           <circle cx={x} cy={y} r={12} className={styles.hitTarget} />
           <circle data-testid="front-section" cx={x} cy={y} r={selected ? 5 : 3} className={cn(styles.sectionPoint, selected && styles.selectedPoint)} />
         </g>;

@@ -31,7 +31,7 @@ describe("AircraftWorkspacePage", () => {
     const onUpdateAircraft = vi.fn();
     render(<MemoryRouter><AircraftWorkspacePage aircraft={aircraft} airfoils={airfoils} onUpdateAircraft={onUpdateAircraft} /></MemoryRouter>);
 
-    const tipPosition = screen.getByLabelText("Section 2 Y position");
+    const tipPosition = screen.getByLabelText("断面2 Y position");
     await user.clear(tipPosition);
     await user.type(tipPosition, "3");
     await user.click(screen.getByRole("button", { name: "保存" }));
@@ -42,17 +42,17 @@ describe("AircraftWorkspacePage", () => {
   it("shows XFLR5-style geometry and mesh fields while fixing the root at Y zero", () => {
     render(<MemoryRouter><AircraftWorkspacePage aircraft={aircraft} airfoils={airfoils} onUpdateAircraft={vi.fn()} /></MemoryRouter>);
 
-    expect(screen.getByRole("columnheader", { name: "X Offset" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "X Panels" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Y Distribution" })).toBeTruthy();
-    expect((screen.getByLabelText("Section 1 Y position") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByRole("columnheader", { name: "Xオフセット (m)" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "翼弦方向パネル数" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "翼幅方向分布" })).toBeTruthy();
+    expect((screen.getByLabelText("断面1 Y position") as HTMLInputElement).disabled).toBe(true);
   });
 
   it("uses the common right-aligned action column layout", () => {
     render(<MemoryRouter><AircraftWorkspacePage aircraft={aircraft} airfoils={airfoils} onUpdateAircraft={vi.fn()} /></MemoryRouter>);
 
     const actionHeader = screen.getByRole("columnheader", { name: "操作" });
-    const actionCell = screen.getByRole("button", { name: "Section 1を削除" }).closest("td");
+    const actionCell = screen.getByRole("button", { name: "断面1を削除" }).closest("td");
 
     expect(actionHeader.getAttribute("scope")).toBe("col");
     expect(actionHeader.className).toContain("px-2 py-2 text-right");
@@ -66,9 +66,9 @@ describe("AircraftWorkspacePage", () => {
     const addBefore = screen.getByRole("button", { name: "前にセクションを追加" }) as HTMLButtonElement;
     expect(addBefore.disabled).toBe(false);
     await user.click(addBefore);
-    expect((screen.getByLabelText("Section 1 Y position") as HTMLInputElement).value).toBe("0");
-    expect((screen.getByLabelText("Section 2 Y position") as HTMLInputElement).value).toBe("1");
-    expect(screen.getByRole("row", { name: "Section 2" }).getAttribute("aria-selected")).toBe("true");
+    expect((screen.getByLabelText("断面1 Y position") as HTMLInputElement).value).toBe("0");
+    expect((screen.getByLabelText("断面2 Y position") as HTMLInputElement).value).toBe("1");
+    expect(screen.getByRole("row", { name: "断面2" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("adds a section after the selected section", async () => {
@@ -78,7 +78,7 @@ describe("AircraftWorkspacePage", () => {
     const addAfter = screen.getByRole("button", { name: "後ろにセクションを追加" }) as HTMLButtonElement;
     expect(addAfter.disabled).toBe(false);
     await user.click(addAfter);
-    expect([1, 2, 3].map((index) => (screen.getByLabelText(`Section ${index} Y position`) as HTMLInputElement).value)).toEqual(["0", "1", "2"]);
+    expect([1, 2, 3].map((index) => (screen.getByLabelText(`断面${index} Y position`) as HTMLInputElement).value)).toEqual(["0", "1", "2"]);
   });
 
   it("saves an edited leading-edge offset", async () => {
@@ -86,7 +86,7 @@ describe("AircraftWorkspacePage", () => {
     const onUpdateAircraft = vi.fn();
     render(<MemoryRouter><AircraftWorkspacePage aircraft={aircraft} airfoils={airfoils} onUpdateAircraft={onUpdateAircraft} /></MemoryRouter>);
 
-    const offset = screen.getByLabelText("Section 2 X offset");
+    const offset = screen.getByLabelText("断面2 X offset");
     await user.clear(offset);
     await user.type(offset, "0.3");
     await user.click(screen.getByRole("button", { name: "保存" }));
@@ -105,9 +105,9 @@ describe("AircraftWorkspacePage", () => {
     expect((sparPosition as HTMLInputElement).value).toBe("35");
     await user.clear(sparPosition);
     await user.type(sparPosition, "30");
-    expect((screen.getByLabelText("Section 2 X offset") as HTMLInputElement).value).toBe("0");
+    expect((screen.getByLabelText("断面2 X offset") as HTMLInputElement).value).toBe("0");
     await user.click(screen.getByRole("button", { name: "主翼の桁を直線に揃える" }));
-    expect((screen.getByLabelText("Section 2 X offset") as HTMLInputElement).value).toBe("0.15");
+    expect((screen.getByLabelText("断面2 X offset") as HTMLInputElement).value).toBe("0.15");
     await user.click(screen.getByRole("button", { name: "保存" }));
 
     expect(onUpdateAircraft).toHaveBeenCalledWith(expect.objectContaining({
@@ -124,22 +124,22 @@ describe("AircraftWorkspacePage", () => {
     };
     render(<MemoryRouter><AircraftWorkspacePage aircraft={threeSectionAircraft} airfoils={airfoils} onUpdateAircraft={vi.fn()} /></MemoryRouter>);
 
-    expect((screen.getByRole("button", { name: "Section 1を削除" }) as HTMLButtonElement).disabled).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Section 2を削除" }));
+    expect((screen.getByRole("button", { name: "断面1を削除" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: "断面2を削除" }));
     expect(screen.getByRole("alertdialog")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "削除する" }));
 
-    expect(screen.queryByLabelText("Section 3 Y position")).toBeNull();
+    expect(screen.queryByLabelText("断面3 Y position")).toBeNull();
   });
 
   it("synchronizes the selected section between the table and preview", async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><AircraftWorkspacePage aircraft={aircraft} airfoils={airfoils} onUpdateAircraft={vi.fn()} /></MemoryRouter>);
 
-    await user.click(screen.getByRole("button", { name: "上面図のSection 2を選択" }));
-    expect(screen.getByRole("row", { name: "Section 2" }).getAttribute("aria-selected")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "上面図の断面2を選択" }));
+    expect(screen.getByRole("row", { name: "断面2" }).getAttribute("aria-selected")).toBe("true");
 
-    await user.click(screen.getByRole("row", { name: "Section 1" }));
-    expect(screen.getByRole("button", { name: "上面図のSection 1を選択" }).getAttribute("aria-current")).toBe("true");
+    await user.click(screen.getByRole("row", { name: "断面1" }));
+    expect(screen.getByRole("button", { name: "上面図の断面1を選択" }).getAttribute("aria-current")).toBe("true");
   });
 });

@@ -84,7 +84,7 @@ export function useAirfoilWorkspace(
     },
     show: (id) => setDisplayedRunIds((current) => current.includes(id) || current.length >= maxComparisonRuns ? current : [...current, id]),
     hide: (id) => setDisplayedRunIds((current) => current.filter((currentId) => currentId !== id)),
-    setPrimary: (id) => { setSelectedRunId(id); setDisplayedRunIds((current) => current.includes(id) ? current : [...current, id]); },
+    setPrimary: setSelectedRunId,
     clear: () => { setSelectedRunId(null); setDisplayedRunIds([]); },
   };
 

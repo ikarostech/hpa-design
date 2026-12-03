@@ -1,3 +1,4 @@
+import { Input } from "@/shared/ui/FormControls";
 import { ArrowRight, Download, FileUp, Library, Plane, Radar } from "lucide-react";
 import { useState, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -48,7 +49,7 @@ export function DashboardPage({ document, isDirty, onImportFile, onExport }: Das
           <div className="flex flex-wrap content-start gap-3">
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-white px-4 py-2 text-sm font-medium text-blue-700 shadow-sm hover:bg-blue-50">
               <FileUp size={16} /> 設計ファイルを読み込む
-              <input className="sr-only" type="file" accept="application/json,.json" onChange={importFile} />
+              <Input className="sr-only" type="file" accept="application/json,.json" onChange={importFile} />
             </label>
             <Button variant="secondary" onClick={onExport}><Download size={16} /> 設計ファイルを書き出す</Button>
           </div>

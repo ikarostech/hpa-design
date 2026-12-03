@@ -1,3 +1,5 @@
+import { SaveStateNotice } from "@/shared/ui/SaveStateNotice";
+import { Input, Select } from "@/shared/ui/FormControls";
 import { AlertTriangle, ChevronRight, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -23,10 +25,10 @@ interface AircraftWorkspacePageProps {
 }
 
 const distributions: { value: PanelDistribution; label: string }[] = [
-  { value: "uniform", label: "Uniform" },
-  { value: "cosine", label: "Cosine" },
-  { value: "sine", label: "Sine" },
-  { value: "inverse-sine", label: "-Sine" },
+  { value: "uniform", label: "等間隔" },
+  { value: "cosine", label: "コサイン" },
+  { value: "sine", label: "サイン" },
+  { value: "inverse-sine", label: "逆サイン" },
 ];
 
 export function AircraftWorkspacePage({ aircraft, airfoils, onUpdateAircraft }: AircraftWorkspacePageProps) {
@@ -103,16 +105,16 @@ export function AircraftWorkspacePage({ aircraft, airfoils, onUpdateAircraft }: 
   const sectionErrors = validation.valid ? [] : validation.errors.sections ?? [];
   const pendingDeleteIndex = draft.sections.findIndex((section) => section.id === pendingDeleteId);
   const sectionColumns: OrderedTableColumn<WingSection>[] = [
-    { key: "y-position", header: "Y Position", renderCell: (section, index) => <NumericCell label={`Section ${index + 1} Y position`} value={section.yPosition} step={0.01} unit="m" disabled={index === 0} onChange={(value) => updateSection(section.id, { yPosition: value })} /> },
-    { key: "chord", header: "Chord", renderCell: (section, index) => <NumericCell label={`Section ${index + 1} chord`} value={section.chord} step={0.01} unit="m" onChange={(value) => updateSection(section.id, { chord: value })} /> },
-    { key: "x-offset", header: "X Offset", renderCell: (section, index) => <NumericCell label={`Section ${index + 1} X offset`} value={section.xOffset} step={0.01} unit="m" onChange={(value) => updateSection(section.id, { xOffset: value })} /> },
-    { key: "dihedral", header: "Dihedral", renderCell: (section, index) => <NumericCell label={`Section ${index + 1} dihedral`} value={section.dihedral} step={0.1} unit="°" onChange={(value) => updateSection(section.id, { dihedral: value })} /> },
-    { key: "twist", header: "Twist", renderCell: (section, index) => <NumericCell label={`Section ${index + 1} twist`} value={section.twist} step={0.1} unit="°" onChange={(value) => updateSection(section.id, { twist: value })} /> },
-    { key: "airfoil", header: "Airfoil", renderCell: (section, index) => <select aria-label={`Section ${index + 1} airfoil`} value={section.airfoilId} onChange={(event) => updateSection(section.id, { airfoilId: event.target.value })} className="h-9 min-w-32 rounded border border-slate-200 px-2">{airfoils.map((airfoil) => <option key={airfoil.id} value={airfoil.id}>{airfoil.name}</option>)}</select> },
-    { key: "x-panels", header: "X Panels", renderCell: (section, index) => <NumericCell label={`Section ${index + 1} X panels`} value={section.chordwisePanels} step={1} onChange={(value) => updateSection(section.id, { chordwisePanels: value })} /> },
-    { key: "x-distribution", header: "X Distribution", renderCell: (section, index) => <DistributionSelect label={`Section ${index + 1} X distribution`} value={section.chordwiseDistribution} onChange={(value) => updateSection(section.id, { chordwiseDistribution: value })} /> },
-    { key: "y-panels", header: "Y Panels", renderCell: (section, index) => <NumericCell label={`Section ${index + 1} Y panels`} value={section.spanwisePanels} step={1} onChange={(value) => updateSection(section.id, { spanwisePanels: value })} /> },
-    { key: "y-distribution", header: "Y Distribution", renderCell: (section, index) => <DistributionSelect label={`Section ${index + 1} Y distribution`} value={section.spanwiseDistribution} onChange={(value) => updateSection(section.id, { spanwiseDistribution: value })} /> },
+    { key: "y-position", header: "Y位置 (m)", renderCell: (section, index) => <NumericCell label={`断面${index + 1} Y position`} value={section.yPosition} step={0.01} unit="m" disabled={index === 0} onChange={(value) => updateSection(section.id, { yPosition: value })} /> },
+    { key: "chord", header: "翼弦長 (m)", renderCell: (section, index) => <NumericCell label={`断面${index + 1} chord`} value={section.chord} step={0.01} unit="m" onChange={(value) => updateSection(section.id, { chord: value })} /> },
+    { key: "x-offset", header: "Xオフセット (m)", renderCell: (section, index) => <NumericCell label={`断面${index + 1} X offset`} value={section.xOffset} step={0.01} unit="m" onChange={(value) => updateSection(section.id, { xOffset: value })} /> },
+    { key: "dihedral", header: "上反角 (°)", renderCell: (section, index) => <NumericCell label={`断面${index + 1} dihedral`} value={section.dihedral} step={0.1} unit="°" onChange={(value) => updateSection(section.id, { dihedral: value })} /> },
+    { key: "twist", header: "ねじれ (°)", renderCell: (section, index) => <NumericCell label={`断面${index + 1} twist`} value={section.twist} step={0.1} unit="°" onChange={(value) => updateSection(section.id, { twist: value })} /> },
+    { key: "airfoil", header: "翼型", renderCell: (section, index) => <Select aria-label={`断面${index + 1} airfoil`} value={section.airfoilId} onChange={(event) => updateSection(section.id, { airfoilId: event.target.value })} className="h-9 min-w-32 rounded border border-slate-200">{airfoils.map((airfoil) => <option key={airfoil.id} value={airfoil.id}>{airfoil.name}</option>)}</Select> },
+    { key: "x-panels", header: "翼弦方向パネル数", renderCell: (section, index) => <NumericCell label={`断面${index + 1} X panels`} value={section.chordwisePanels} step={1} onChange={(value) => updateSection(section.id, { chordwisePanels: value })} /> },
+    { key: "x-distribution", header: "翼弦方向分布", renderCell: (section, index) => <DistributionSelect label={`断面${index + 1} X distribution`} value={section.chordwiseDistribution} onChange={(value) => updateSection(section.id, { chordwiseDistribution: value })} /> },
+    { key: "y-panels", header: "翼幅方向パネル数", renderCell: (section, index) => <NumericCell label={`断面${index + 1} Y panels`} value={section.spanwisePanels} step={1} onChange={(value) => updateSection(section.id, { spanwisePanels: value })} /> },
+    { key: "y-distribution", header: "翼幅方向分布", renderCell: (section, index) => <DistributionSelect label={`断面${index + 1} Y distribution`} value={section.spanwiseDistribution} onChange={(value) => updateSection(section.id, { spanwiseDistribution: value })} /> },
   ];
 
   return (
@@ -125,7 +127,7 @@ export function AircraftWorkspacePage({ aircraft, airfoils, onUpdateAircraft }: 
           <Button onClick={() => navigate("/aerodynamics/analysis")}>解析に進む<ChevronRight size={16} /></Button>
       </>}
       tabs={<AerodynamicDesignTabs />}
-      notices={<>
+      notices={<><SaveStateNotice mode="manual" dirty={dirty} valid={validation.valid} />
         {!validation.valid && <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">入力を修正してから保存してください。</div>}
         {!airfoils.length && <div role="status" className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">翼型ライブラリが空です。機体に翼型を割り当てるには、先に翼型を追加してください。</div>}
       </>}
@@ -145,12 +147,12 @@ export function AircraftWorkspacePage({ aircraft, airfoils, onUpdateAircraft }: 
             items={draft.sections}
             columns={sectionColumns}
             getKey={(section) => section.id}
-            getRowLabel={(_, index) => `Section ${index + 1}`}
+            getRowLabel={(_, index) => `断面${index + 1}`}
             selectedKey={selectedSectionId}
             onSelect={setSelectedSectionId}
             insertBefore={{ onAction: insertSectionBefore }}
             insertAfter={{ onAction: insertSectionAfter }}
-            renderActions={(section, index) => <RowActions entityLabel={`Section ${index + 1}`} delete={{ disabled: index === 0 || draft.sections.length <= 2, disabledReason: index === 0 ? "ルート断面は削除できません" : draft.sections.length <= 2 ? "主翼には2断面以上必要です" : undefined, onAction: () => setPendingDeleteId(section.id) }} />}
+            renderActions={(section, index) => <RowActions entityLabel={`断面${index + 1}`} delete={{ disabled: index === 0 || draft.sections.length <= 2, disabledReason: index === 0 ? "ルート断面は削除できません" : draft.sections.length <= 2 ? "主翼には2断面以上必要です" : undefined, onAction: () => setPendingDeleteId(section.id) }} />}
             minWidthClassName="min-w-[1380px]"
             footer={sectionErrors.length > 0 ? <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-red-700">{sectionErrors.map((error) => <li key={error}>{error}</li>)}</ul> : null}
           />
@@ -161,7 +163,7 @@ export function AircraftWorkspacePage({ aircraft, airfoils, onUpdateAircraft }: 
           <CardBody className="space-y-3">
             <NumberInput label="取り付け角" unit="°" value={draft.incidence} error={fieldError("incidence")} onChange={(value) => formController.update("incidence", Number(value))} />
             <label className="block text-sm font-medium text-slate-700">主翼の桁位置 (%翼弦)
-              <input aria-label="主翼の桁位置 (%翼弦)" type="number" min="0" max="100" step="1" value={draft.sparChordFraction * 100} onChange={(event) => formController.update("sparChordFraction", Number(event.target.value) / 100)} className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm" />
+              <Input aria-label="主翼の桁位置 (%翼弦)" type="number" min="0" max="100" step="1" value={draft.sparChordFraction * 100} onChange={(event) => formController.update("sparChordFraction", Number(event.target.value) / 100)} className="mt-1 w-full rounded-md border border-slate-200 text-sm" />
             </label>
             {fieldError("sparChordFraction") ? <p role="alert" className="text-xs text-red-700">桁位置は0～100%で指定してください。</p> : null}
             <Button variant="secondary" disabled={!isValidSparChordFraction(draft.sparChordFraction)} aria-label="主翼の桁を直線に揃える" onClick={() => setDraft((current) => ({ ...current, sections: alignSectionsToStraightSpar(current.sections, current.sparChordFraction) }))}>桁を直線に揃える</Button>
@@ -188,7 +190,7 @@ export function AircraftWorkspacePage({ aircraft, airfoils, onUpdateAircraft }: 
 
       <DeleteConfirmationDialog
         open={pendingDeleteId !== null}
-        title={pendingDeleteIndex >= 0 ? `Section ${pendingDeleteIndex + 1}を削除しますか？` : "セクションを削除しますか？"}
+        title={pendingDeleteIndex >= 0 ? `断面${pendingDeleteIndex + 1}を削除しますか？` : "セクションを削除しますか？"}
         description="この断面を削除すると、隣接する断面同士が新しい翼パネルとして接続されます。"
         onCancel={() => setPendingDeleteId(null)}
         onConfirm={() => pendingDeleteId && removeSection(pendingDeleteId)}
@@ -198,15 +200,15 @@ export function AircraftWorkspacePage({ aircraft, airfoils, onUpdateAircraft }: 
 }
 
 function NumericCell({ label, value, step, unit, disabled = false, onChange }: { label: string; value: number; step: number; unit?: string; disabled?: boolean; onChange: (value: number) => void }) {
-  return <label className="flex items-center gap-1"><span className="sr-only">{label}</span><input aria-label={label} type="number" step={step} value={formatEditableNumber(value)} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} className="h-9 w-20 rounded border border-slate-200 px-2 disabled:bg-slate-100" />{unit ? <span className="text-xs text-slate-400">{unit}</span> : null}</label>;
+  return <label className="flex items-center gap-1"><span className="sr-only">{label}</span><Input aria-label={label} type="number" step={step} value={formatEditableNumber(value)} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} className="h-9 w-20 rounded border border-slate-200 disabled:bg-slate-100" />{unit ? <span className="text-xs text-slate-400">{unit}</span> : null}</label>;
 }
 
 function DistributionSelect({ label, value, onChange }: { label: string; value: PanelDistribution; onChange: (value: PanelDistribution) => void }) {
-  return <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value as PanelDistribution)} className="h-9 rounded border border-slate-200 px-2">{distributions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>;
+  return <Select aria-label={label} value={value} onChange={(event) => onChange(event.target.value as PanelDistribution)} className="h-9 rounded border border-slate-200">{distributions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Select>;
 }
 
 function NumberInput({ label, value, unit, error, onChange }: { label: string; value: number; unit?: string; error?: string; onChange: (value: string) => void }) {
-  return <label className="block text-sm font-medium text-slate-700">{label}<span className="relative mt-1 block"><input aria-label={label} aria-invalid={Boolean(error)} type="number" step="0.01" value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-md border border-slate-200 px-3 py-2 pr-9 text-sm outline-none focus:border-blue-400" />{unit ? <span className="absolute right-3 top-2 text-sm text-slate-400">{unit}</span> : null}</span>{error && <span className="mt-1 block text-xs text-red-700">{error}</span>}</label>;
+  return <label className="block text-sm font-medium text-slate-700">{label}<span className="relative mt-1 block"><Input aria-label={label} aria-invalid={Boolean(error)} type="number" step="0.01" value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-md border border-slate-200 pr-9 text-sm outline-none focus:border-blue-400" />{unit ? <span className="absolute right-3 top-2 text-sm text-slate-400">{unit}</span> : null}</span>{error && <span className="mt-1 block text-xs text-red-700">{error}</span>}</label>;
 }
 
 function ReadOnlyValue({ label, value }: { label: string; value: string }) {

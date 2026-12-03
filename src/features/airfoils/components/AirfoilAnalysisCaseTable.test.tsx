@@ -12,7 +12,7 @@ describe("AirfoilAnalysisCaseTable", () => {
   afterEach(cleanup);
   it("shows an empty state when no analysis runs exist", () => {
     render(<AirfoilAnalysisCaseTable {...baseProps} runs={[]} onExportRun={vi.fn()} />);
-    expect(screen.getByText("条件に一致する解析 Run はありません。解析を開始して結果を追加してください。")).toBeTruthy();
+    expect(screen.getByText("条件に一致する解析ケース はありません。解析を開始して結果を追加してください。")).toBeTruthy();
   });
 
   it("uses a labelled dropdown trigger and fixed-position format menu for exports", async () => {

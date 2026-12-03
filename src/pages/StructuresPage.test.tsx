@@ -14,6 +14,27 @@ function render(ui: ReactNode) { return rtlRender(<JobProvider>{ui}</JobProvider
 afterEach(cleanup);
 
 describe("StructuresPage", () => {
+  it("manages structural designs from their table and opens material details read-only", async () => {
+    const user = userEvent.setup();
+    const saveDesign = vi.fn();
+    render(<MemoryRouter><StructuresPage aircraft={aircraftGeometry} aerodynamicResults={[]} materials={carbonMaterials} designs={structuralDesigns} results={[]} onSaveMaterial={vi.fn()} onRemoveMaterial={vi.fn()} onSaveDesign={saveDesign} onRemoveDesign={vi.fn()} onSaveResult={vi.fn()} /></MemoryRouter>);
+    const designs = screen.getByRole("region", { name: "構造案一覧" });
+    expect(within(designs).getByRole("button", { name: "構造案を追加" })).toBeTruthy();
+    await user.click(within(designs).getByRole("button", { name: "主翼メインパイプを詳細表示" }));
+    const detail = screen.getByRole("dialog", { name: "構造案詳細" });
+    expect(within(detail).queryByRole("textbox")).toBeNull();
+    await user.click(within(detail).getByRole("button", { name: "構造案詳細を閉じる" }));
+    await user.click(within(designs).getByRole("button", { name: "主翼メインパイプを編集" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "構造案名" }), { target: { value: "新しい構造案名" } });
+    await user.click(within(screen.getByRole("dialog", { name: "構造案編集" })).getByRole("button", { name: "保存" }));
+    expect(saveDesign).toHaveBeenCalledWith(expect.objectContaining({ name: "新しい構造案名" }));
+    await user.click(screen.getByRole("button", { name: "T700 UD（設計値）を詳細表示" }));
+    const material = screen.getByRole("dialog", { name: "材料詳細" });
+    expect(within(material).getByRole("spinbutton", { name: "E1" }).closest("fieldset")?.disabled).toBe(true);
+    await user.click(within(material).getByRole("button", { name: "編集" }));
+    expect(screen.getByRole("dialog", { name: "材料プロパティ" })).toBeTruthy();
+  });
+
   it("confirms before deleting the selected structural design", async () => {
     const user = userEvent.setup();
     const removeDesign = vi.fn();
@@ -136,9 +157,9 @@ describe("StructuresPage", () => {
     render(<MemoryRouter><StructuresPage aircraft={aircraftGeometry} aerodynamicResults={[]} materials={carbonMaterials} designs={structuralDesigns} results={[]} onSaveMaterial={vi.fn()} onRemoveMaterial={vi.fn()} onSaveDesign={saveDesign} onRemoveDesign={vi.fn()} onSaveResult={vi.fn()} /></MemoryRouter>);
 
     expect(screen.queryByRole("heading", { name: "セクション積層構成" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "spar-midを詳細表示" }));
+    await user.click(screen.getByRole("button", { name: "spar-midを編集" }));
 
-    const detail = screen.getByRole("dialog", { name: "パイプ詳細" });
+    const detail = screen.getByRole("dialog", { name: "パイプ編集" });
     expect(within(detail).getByRole("heading", { name: "このパイプの積層構成" })).toBeTruthy();
     expect(within(detail).getByText("0.400–1.200 m")).toBeTruthy();
     const countInput = within(detail).getByRole("spinbutton", { name: "mid-0の詳細層数" });
@@ -161,6 +182,7 @@ describe("StructuresPage", () => {
     expect(addedMidSection.plies[3]).toEqual(expect.objectContaining({ materialId: "carbon-t700-ud", angle: 0, count: 1 }));
 
     await user.click(within(detail).getByRole("button", { name: "mid-45mの詳細積層を削除" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "削除する" }));
     const removedDesign = saveDesign.mock.calls.at(-1)?.[0];
     const removedMidSection = removedDesign.sections.find((section: { id: string }) => section.id === "spar-mid");
     expect(removedMidSection.plies.map((ply: { id: string }) => ply.id)).toEqual(["mid-0", "mid-45p"]);
@@ -187,6 +209,6 @@ describe("StructuresPage", () => {
     expect(screen.getByText("最小安全率")).toBeTruthy();
     expect(screen.getByText("パイプ固有特性")).toBeTruthy();
     expect(screen.getByText("荷重ケース応答")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "構造結果CSVを保存" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /を出力形式から選択/ })).toBeTruthy();
   });
 });

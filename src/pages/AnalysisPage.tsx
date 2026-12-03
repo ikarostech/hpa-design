@@ -1,10 +1,11 @@
+import { ChartTableWorkspace } from "../shared/ui/layout/ChartTableWorkspace";
 import { StabilityMassEditor, StabilityMassSummary } from "../features/analysis/components/StabilityMassEditor";
 import { calculateStabilityMass, stabilityMassErrors } from "../features/analysis/model/stabilityMass";
 import { useResultView } from "@/shared/ui/table/useResultView";
 import { SaveStateNotice } from "@/shared/ui/SaveStateNotice";
 import { Input, Select } from "@/shared/ui/FormControls";
 import { Copy, Play, Plus, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { AircraftGeometry } from "../features/aircraft/model/types";
 import { createAnalysisCase, createAnalysisCaseDraft, type AnalysisCaseDraft, updateAnalysisCase, validateAnalysisCaseDraft } from "../features/analysis/model/analysisCaseDraft";
@@ -19,15 +20,14 @@ import { webAircraftAnalysisRunner, type AircraftAnalysisRunner } from "../featu
 import { PolarCharts } from "../features/airfoils/components/PolarCharts";
 import type { AirfoilPolar } from "../features/airfoils/model/types";
 import { useJobs } from "../shared/jobs/JobProvider";
-import type { EntityRepository, Job, SingleSelection } from "../shared/model";
+import type { EntityRepository, Job } from "../shared/model";
 import { Badge } from "../shared/ui/Badge";
 import { Button } from "../shared/ui/Button";
 import { Card, CardBody, CardHeader } from "../shared/ui/Card";
 import { DeleteConfirmationDialog } from "../shared/ui/table/DeleteConfirmationDialog";
 import { InspectorDrawer } from "../shared/ui/inspector/InspectorDrawer";
 import { PageTemplate } from "../shared/ui/layout/PageTemplate";
-import { RowActions } from "../shared/ui/table/RowActions";
-import { TableActionCell, TableActionHeader } from "../shared/ui/table/TableActionColumn";
+import { ChartManagementTable } from "../shared/ui/table/ChartManagementTable";
 import { AerodynamicDesignTabs } from "./AerodynamicDesignTabs";
 
 export interface AnalysisPageProps {
@@ -73,7 +73,7 @@ export function AnalysisWorkspace({ renderCaseDesignInputs, initialStabilityInpu
   const results = useMemo(() => allResults.filter((result) => cases.some((item) => item.id === result.caseId)), [allResults, cases]);
   const jobs = useJobs();
   const controllers = useRef(new Map<string, AbortController>());
-  const [selectedCaseId, setSelectedCaseId] = useState<string | null>(cases[0]?.id ?? null);
+  const [editCaseId, setEditCaseId] = useState<string | null>(null);
   const [editorMode, setEditorMode] = useState<EditorMode>(null);
   const [detailCaseId, setDetailCaseId] = useState<string | null>(null);
   const [draft, setDraft] = useState<AnalysisCaseDraft>(() => createNewDraft(aircraft.id, aircraft.mac / 4, scope, fixedFsiShape));
@@ -81,12 +81,7 @@ export function AnalysisWorkspace({ renderCaseDesignInputs, initialStabilityInpu
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const resultView = useResultView(results.map((item) => item.id));
 
-  useEffect(() => {
-    if (!selectedCaseId || !cases.some((item) => item.id === selectedCaseId)) setSelectedCaseId(cases[0]?.id ?? null);
-  }, [cases, selectedCaseId]);
-
-  const caseSelection: SingleSelection<string> = { selectedId: selectedCaseId, select: setSelectedCaseId, clear: () => setSelectedCaseId(null) };
-  const selected = cases.find((item) => item.id === caseSelection.selectedId) ?? cases[0];
+  const selected = cases.find((item) => item.id === detailCaseId);
   const selectedMass = selected?.massModel && !stabilityMassErrors(selected.massModel).length ? calculateStabilityMass(selected.massModel) : undefined;
   const selectedResult = results.find((result) => result.caseId === selected?.id);
   const displayedResults = [...results.filter((result) => resultView.state.displayedResultIds.includes(result.id)), ...comparisonResults];
@@ -103,6 +98,8 @@ export function AnalysisWorkspace({ renderCaseDesignInputs, initialStabilityInpu
     setEditorMode("create");
   };
   const openEdit = (analysisCase: AnalysisCase) => {
+    setEditCaseId(analysisCase.id);
+    setDetailCaseId(null);
     setDraft(createAnalysisCaseDraft(analysisCase));
     setErrors({});
     setEditorMode("edit");
@@ -115,25 +112,25 @@ export function AnalysisWorkspace({ renderCaseDesignInputs, initialStabilityInpu
     }
     const shapeErrors = stabilityShapeErrors(draft.stabilityShape, (draft.stabilityGeometry ?? aircraft).span / 2);
     if (shapeErrors.length) { setErrors({ stabilityShape: shapeErrors.join(" ") }); return; }
-    const next = editorMode === "edit" && selected
-      ? updateAnalysisCase(selected, draft)
+    const editingCase = cases.find((item) => item.id === editCaseId);
+    if (editorMode === "edit" && !editingCase) return;
+    const next = editorMode === "edit" && editingCase
+      ? updateAnalysisCase(editingCase, draft)
       : createAnalysisCase(createId("case"), draft);
     await analysisCaseRepository.save(next);
-    setSelectedCaseId(next.id);
     setEditorMode(null);
   };
   const duplicateCase = async (analysisCase: AnalysisCase) => {
     const duplicate = createAnalysisCase(createId("case"), { ...createAnalysisCaseDraft(analysisCase), name: `${analysisCase.name} copy` });
     await analysisCaseRepository.save(duplicate);
-    setSelectedCaseId(duplicate.id);
   };
   const deleteCase = async (analysisCaseId: string) => {
     await analysisCaseRepository.remove(analysisCaseId);
     setPendingDeleteId(null);
   };
-  const runAnalysis = async (analysisCase = selected) => {
-    const runningJob = jobs.jobs.find((job) => job.kind === "aircraft-analysis" && job.status === "running" && hasCaseId(job, analysisCase?.id));
-    if (!analysisCase || runningJob) return;
+  const runAnalysis = async (analysisCase: AnalysisCase) => {
+    const runningJob = jobs.jobs.find((job) => job.kind === "aircraft-analysis" && job.status === "running" && hasCaseId(job, analysisCase.id));
+    if (runningJob) return;
     const jobId = createId("job-aircraft-analysis");
     const controller = new AbortController();
     controllers.current.set(jobId, controller);
@@ -170,38 +167,78 @@ export function AnalysisWorkspace({ renderCaseDesignInputs, initialStabilityInpu
     }
   };
 
-  return (
+  const chart = (
+    <Card>
+      <CardHeader className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold text-slate-950">選択ケースの解析結果</h2>
+          <p className="mt-1 text-sm text-slate-500">解析ケース表の「表示」で選んだ結果を同じグラフ上で比較します。</p>
+        </div>
+        <Badge tone={displayedResults.length ? "green" : "slate"}>{displayedResults.length}件表示</Badge>
+      </CardHeader>
+      <CardBody className="space-y-4">
+        {scope === "aircraft" && resultForView ? <WholeAircraftResults result={resultForView} /> : null}
+        {displayedResults.length === 0
+          ? <p className="rounded-md border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-500">解析済みケースの「表示」を選ぶと、結果グラフがここに表示されます。</p>
+          : scope === "aircraft"
+            ? <><StabilityComparison results={displayedResults} /><StabilityCharts results={displayedResults} /></>
+            : <PolarCharts data={chartData} series={chartSeries} mode="analysis" />}
+      </CardBody>
+    </Card>
+  );
+  const table = (
+    <ChartManagementTable
+      title="解析ケース"
+      description="表示、主結果、条件の確認、編集、再実行を管理します。"
+      headerActions={<Button variant="secondary" size="sm" disabled={Boolean(creationDisabledReason)} title={creationDisabledReason} onClick={openCreate}><Plus size={15} />解析ケースを作成</Button>}
+      headings={["ケース名", "手法", "対象", ...(scope === "aircraft" ? ["評価形状"] : []), "迎角範囲", "速度", "高度", "状態"]}
+      resultView={resultView}
+      tableClassName="min-w-[980px]"
+      emptyMessage="解析ケースはまだありません。"
+      emptyAction={<Button disabled={Boolean(creationDisabledReason)} title={creationDisabledReason} onClick={openCreate}><Plus size={15} />最初の解析ケースを作成</Button>}
+      rows={cases.map((item) => {
+        const result = results.find((candidate) => candidate.caseId === item.id);
+        const runningJob = jobs.jobs.find((job) => job.kind === "aircraft-analysis" && job.status === "running" && hasCaseId(job, item.id));
+        const runAction = { disabled: Boolean(runningJob), disabledReason: runningJob ? "解析を実行中です" : undefined, onAction: () => void runAnalysis(item) };
+        return {
+          id: item.id,
+          resultId: result?.id,
+          cells: [
+            <span className="font-medium text-slate-900">{item.name}</span>,
+            item.method,
+            item.scope === "aircraft" ? "全翼面" : "主翼のみ",
+            ...(scope === "aircraft" ? [stabilityShapeLabel(item.stabilityShape)] : []),
+            formatAlphaRange(item.alphaStart, item.alphaEnd, item.alphaStep),
+            `${item.speed} m/s`,
+            `${item.altitude} m`,
+            <Badge tone={runningJob ? "blue" : result?.status === "completed" ? "green" : "slate"}>{runningJob ? "実行中" : analysisStatusLabel(result?.status ?? item.status)}</Badge>,
+          ],
+          actions: {
+            entityLabel: item.name,
+            detail: { onAction: () => setDetailCaseId(item.id) },
+            edit: { onAction: () => openEdit(item) },
+            run: result ? undefined : runAction,
+            rerun: result ? runAction : undefined,
+            custom: [{ key: "duplicate", label: "複製", icon: <Copy size={15} />, onAction: () => void duplicateCase(item) }],
+            delete: { onAction: () => setPendingDeleteId(item.id) },
+          },
+        };
+      })}
+    />
+  );
+  const inspector = (
     <>
-      <div className="space-y-5">
-        {introduction}
-        <Card><CardHeader className="flex items-center justify-between gap-3"><div><h2 className="font-semibold text-slate-950">選択ケースの解析結果</h2><p className="mt-1 text-sm text-slate-500">解析ケース表の「表示」で選んだ結果を同じグラフ上で比較します。</p></div><Badge tone={displayedResults.length ? "green" : "slate"}>{displayedResults.length}件表示</Badge></CardHeader><CardBody>{displayedResults.length ? <div className="space-y-4">{scope === "aircraft" ? <>{resultForView ? <WholeAircraftResults result={resultForView} /> : null}<StabilityComparison results={displayedResults} /><StabilityCharts results={displayedResults} /></> : <PolarCharts data={chartData} series={chartSeries} mode="analysis" />}</div> : <p className="rounded-md border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-500">解析済みケースの「表示」を選ぶと、結果グラフがここに表示されます。</p>}</CardBody></Card>
-        <Card>
-          <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="font-semibold text-slate-950">解析ケース</h2><p className="mt-1 text-sm text-slate-500">条件の確認、編集、再実行、複製、削除を行います。</p></div>
-            <Button variant="secondary" size="sm" disabled={Boolean(creationDisabledReason)} title={creationDisabledReason} onClick={openCreate}><Plus size={15} />解析ケースを作成</Button>
-          </CardHeader>
-          <CardBody>
-            {cases.length ? <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-left text-sm">
-              <thead className="text-xs uppercase text-slate-500"><tr>{["表示", "主結果", "ケース名", "手法", "対象", ...(scope === "aircraft" ? ["評価形状"] : []), "迎角範囲", "速度", "高度", "状態"].map((heading) => <th key={heading} className="px-2 py-2">{heading}</th>)}<TableActionHeader /></tr></thead>
-              <tbody className="divide-y divide-slate-100">{cases.map((item) => {
-                const result = results.find((candidate) => candidate.caseId === item.id);
-                const running = jobs.jobs.some((job) => job.kind === "aircraft-analysis" && job.status === "running" && hasCaseId(job, item.id));
-                return <tr key={item.id} className={item.id === caseSelection.selectedId ? "bg-blue-50/60" : "hover:bg-slate-50"} onClick={() => caseSelection.select(item.id)}>
-                  <td className="px-2 py-3"><Input type="checkbox" checked={Boolean(result && resultView.state.displayedResultIds.includes(result.id))} disabled={!result} title={result ? "グラフ表示を切り替え" : "解析結果がありません"} aria-label={`${item.name}をグラフに表示`} onClick={(event) => event.stopPropagation()} onChange={() => { if (result) resultView.state.displayedResultIds.includes(result.id) ? resultView.hide(result.id) : resultView.show(result.id); }} /></td>
-                  <td className="px-2 py-3"><Input type="radio" name="analysis-primary-result" checked={Boolean(result && resultView.state.primaryResultId === result.id)} disabled={!result} title={result ? "詳細を表示する主結果を選択" : "解析結果がありません"} aria-label={`${item.name}を主結果にする`} onClick={(event) => event.stopPropagation()} onChange={() => { if (result) resultView.setPrimary(result.id); }} /></td>
-                  <td className="px-2 py-3 font-medium text-slate-900">{item.name}</td><td className="px-2 py-3">{item.method}</td><td className="px-2 py-3">{item.scope === "aircraft" ? "全翼面" : "主翼のみ"}</td>{scope === "aircraft" ? <td className="px-2 py-3">{stabilityShapeLabel(item.stabilityShape)}</td> : null}<td className="px-2 py-3">{formatAlphaRange(item.alphaStart, item.alphaEnd, item.alphaStep)}</td><td className="px-2 py-3">{item.speed} m/s</td><td className="px-2 py-3">{item.altitude} m</td><td className="px-2 py-3"><Badge tone={running ? "blue" : result?.status === "completed" ? "green" : "slate"}>{running ? "実行中" : analysisStatusLabel(result?.status ?? item.status)}</Badge></td>
-                  <TableActionCell><RowActions entityLabel={item.name} detail={{ onAction: () => { caseSelection.select(item.id); setDetailCaseId(item.id); } }} edit={{ onAction: () => { caseSelection.select(item.id); openEdit(item); } }} run={!result ? { disabled: running, disabledReason: running ? "解析を実行中です" : undefined, onAction: () => void runAnalysis(item) } : undefined} rerun={result ? { disabled: running, disabledReason: running ? "解析を実行中です" : undefined, onAction: () => void runAnalysis(item) } : undefined} custom={[{ key: "duplicate", label: "複製", icon: <Copy size={15} />, onAction: () => void duplicateCase(item) }]} delete={{ onAction: () => setPendingDeleteId(item.id) }} /></TableActionCell>
-                </tr>;
-              })}</tbody>
-            </table></div> : <div className="rounded-md border border-dashed border-slate-300 px-4 py-10 text-center"><p className="text-sm text-slate-500">解析ケースはまだありません。</p><Button className="mt-4" disabled={Boolean(creationDisabledReason)} title={creationDisabledReason} onClick={openCreate}><Plus size={15} />最初の解析ケースを作成</Button></div>}
-          </CardBody>
-        </Card>
-      </div>
-
       {editorMode ? <CaseEditor designInputs={draft.scope === "aircraft" && stabilityPhase !== "post-fsi" ? renderCaseDesignInputs?.(draft, setDraft) : undefined} stabilityPhase={stabilityPhase} aircraft={draft.stabilityGeometry ?? aircraft} fsiShapes={stabilityFsiShapes} draft={draft} errors={errors} title={editorMode === "create" ? "解析ケースを新規作成" : "解析ケースを編集"} onChange={setDraft} onSave={() => void saveCase()} onClose={() => setEditorMode(null)} /> : null}
       <InspectorDrawer open={Boolean(detailCaseId && selected)} title="解析ケース詳細" subtitle={selected?.name} closeLabel="解析ケース詳細を閉じる" width="wide" onClose={() => setDetailCaseId(null)} footer={selected ? <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => openEdit(selected)}>編集</Button>{selectedJob ? <Button variant="destructive" onClick={() => controllers.current.get(selectedJob.id)?.abort()}><X size={16} />解析をキャンセル</Button> : <Button aria-label={`${selected.name}を解析`} onClick={() => void runAnalysis(selected)}><Play size={16} />{hasRun ? "再実行" : "解析を実行"}</Button>}</div> : null}>
         {selected ? <div className="space-y-5">{selectedMass ? <StabilityMassSummary properties={selectedMass} model={selected.massModel} /> : null}<Card><CardHeader className="flex items-center justify-between"><h3 className="font-semibold text-slate-950">解析設定</h3><Badge tone={hasRun ? "green" : "slate"}>{selectedJob ? "実行中" : hasRun ? "結果あり" : analysisStatusLabel(selected.status)}</Badge></CardHeader><CardBody className="grid gap-3 sm:grid-cols-2"><Setting label="解析手法" value={selected.method} /><Setting label="解析対象" value={selected.scope === "aircraft" ? "全翼面" : "主翼のみ"} /><Setting label="迎角範囲" value={formatAlphaRange(selected.alphaStart, selected.alphaEnd, selected.alphaStep)} />{selected.scope === "aircraft" ? <><Setting label="横滑り角 β" value={`${selected.beta ?? 0}°`} /><Setting label="重心位置 X" value={`${selectedMass?.x ?? selected.cgX ?? aircraft.mac / 4} m`} /><Setting label="重心位置 Z" value={`${selectedMass?.z ?? selected.cgZ ?? 0} m`} /></> : null}<Setting label="速度" value={`${selected.speed} m/s`} /><Setting label="高度" value={`${selected.altitude} m`} /><Setting label="Re" value={selected.reynolds.toLocaleString("ja-JP")} /><Setting label="使用ジオメトリ" value={selected.geometryId} /></CardBody></Card>{selectedJob ? <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-700">{selectedJob.progress?.message ?? "解析を開始しています…"} ({selectedJob.progress?.completed ?? 0}/{selectedJob.progress?.total ?? 0})</p> : null}</div> : null}
       </InspectorDrawer>
+    </>
+  );
+
+  return (
+    <>
+      {introduction}
+      <ChartTableWorkspace chart={chart} table={table} inspector={inspector} />
       <DeleteConfirmationDialog
         open={pendingDeleteId !== null}
         title="解析ケースを削除しますか？"

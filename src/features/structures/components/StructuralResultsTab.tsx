@@ -1,6 +1,10 @@
-import { Download } from "lucide-react";
+import type { InspectorState } from "../../../shared/model";
+import { InspectorDrawer } from "../../../shared/ui/inspector/InspectorDrawer";
+import { Select } from "@/shared/ui/FormControls";
 import { useMemo, useState } from "react";
-import { Button } from "../../../shared/ui/Button";
+import { ResultHistoryTable } from "../../../shared/ui/table/ResultHistoryTable";
+import { useResultView } from "../../../shared/ui/table/useResultView";
+import { RowActions } from "../../../shared/ui/table/RowActions";
 import { Card, CardBody, CardHeader } from "../../../shared/ui/Card";
 import { MetricCard } from "../../../shared/ui/MetricCard";
 import type { StructuralAnalysisResult } from "../model/types";
@@ -15,7 +19,10 @@ export function StructuralResultsTab({ results, result, onSelectResult }: {
   result: StructuralAnalysisResult | undefined;
   onSelectResult: (id: string) => void;
 }) {
+  const [inspector, setInspector] = useState<InspectorState<string>>({ open: false, mode: "detail", targetId: null });
+  const detail = results.find((item) => item.id === inspector.targetId);
   const [quantity, setQuantity] = useState<ResultQuantity>("bendingMoment");
+  const view = useResultView(results.map((item) => item.id), result?.id);
   const chart = useMemo(
     () => result?.points.map((point) => ({ x: point.yPosition, value: point[quantity] })) ?? [],
     [quantity, result],
@@ -27,15 +34,17 @@ export function StructuralResultsTab({ results, result, onSelectResult }: {
   }
 
   return <div className="space-y-5">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <select aria-label="構造解析結果" value={result.id} onChange={(event) => onSelectResult(event.target.value)} className="h-9 rounded border bg-white px-3 text-sm">
-        {results.map((item) => <option key={item.id} value={item.id}>{item.loadCaseSnapshot.name} / {new Date(item.createdAt).toLocaleString("ja-JP")}</option>)}
-      </select>
-      <div className="flex gap-2">
-        <Button variant="secondary" aria-label="構造結果CSVを保存" onClick={() => download(`${result.designSnapshot.name}.csv`, "text/csv;charset=utf-8", createStructuralResultCsv(result))}><Download size={16} />CSV</Button>
-        <Button variant="secondary" onClick={() => download(`${result.designSnapshot.name}.md`, "text/markdown;charset=utf-8", createStructuralSummary(result))}><Download size={16} />サマリー</Button>
-      </div>
-    </div>
+    <ResultHistoryTable title="構造解析結果一覧" items={results} getId={(item) => item.id} getLabel={resultLabel}
+      view={{ ...view, setPrimary: (id) => { view.setPrimary(id); onSelectResult(id); } }}
+      headers={<><th>最大たわみ (mm)</th><th>最小安全率（概要）</th></>}
+      renderCells={(item) => <><td>{(item.summary.maxDeflection * 1000).toFixed(1)}</td><td>{formatStructuralNumber(item.summary.minReserveFactor, 2)}</td></>}
+      renderActions={(item) => <RowActions entityLabel={resultLabel(item)} detail={{ onAction: () => setInspector({ open: true, mode: "detail", targetId: item.id }) }} export={{ options: [
+        { key: "csv", label: "CSV", onAction: () => download(`${item.designSnapshot.name}.csv`, "text/csv;charset=utf-8", createStructuralResultCsv(item)) },
+        { key: "markdown", label: "Markdown", onAction: () => download(`${item.designSnapshot.name}.md`, "text/markdown;charset=utf-8", createStructuralSummary(item)) },
+      ] }} />} />
+    <InspectorDrawer open={inspector.open && Boolean(detail)} title="構造解析結果詳細" subtitle={detail ? resultLabel(detail) : undefined} closeLabel="構造解析結果詳細を閉じる" backLabel="構造解析結果一覧に戻る" onClose={() => setInspector((current) => ({ ...current, open: false }))}>
+      {detail ? <dl className="space-y-3 text-sm"><dt className="text-slate-500">構造案</dt><dd>{detail.designSnapshot.name}</dd><dt className="text-slate-500">荷重ケース</dt><dd>{detail.loadCaseSnapshot.name}</dd><dt className="text-slate-500">最大たわみ</dt><dd>{(detail.summary.maxDeflection * 1000).toFixed(1)} mm</dd><dt className="text-slate-500">最大ねじれ</dt><dd>{detail.summary.maxTwist.toFixed(2)}°</dd><dt className="text-slate-500">最小安全率</dt><dd>{formatStructuralNumber(detail.summary.minReserveFactor, 2)}</dd></dl> : null}
+    </InspectorDrawer>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
       <MetricCard label="最小安全率" value={formatStructuralNumber(result.summary.minReserveFactor, 2)} detail={`${result.summary.governingPosition.toFixed(2)} m / ${displayFailureMode(result.summary.governingMode)}`} />
       <MetricCard label="最大たわみ" value={`${(result.summary.maxDeflection * 1000).toFixed(1)} mm`} />
@@ -66,16 +75,16 @@ export function StructuralResultsTab({ results, result, onSelectResult }: {
     <Card>
       <CardHeader className="flex items-center justify-between">
         <h2 className="font-semibold">荷重ケース応答</h2>
-        <select aria-label="表示量" value={quantity} onChange={(event) => setQuantity(event.target.value as ResultQuantity)} className="h-8 rounded border bg-white px-2 text-sm">
+        <Select aria-label="表示量" value={quantity} onChange={(event) => setQuantity(event.target.value as ResultQuantity)} className="h-8 rounded border bg-white text-sm">
           <option value="shearForce">せん断力</option><option value="bendingMoment">曲げモーメント</option><option value="torque">ねじりモーメント</option><option value="deflection">たわみ</option><option value="twist">ねじれ</option><option value="minReserveFactor">安全率</option>
-        </select>
+        </Select>
       </CardHeader>
-      <CardBody><StructuralResultChart points={chart} label={quantity === "twist" ? "ねじれ (°)" : quantity} unit={quantity === "twist" ? "°" : undefined} /></CardBody>
+      <CardBody><StructuralResultChart points={chart} series={results.filter((item) => view.state.displayedResultIds.includes(item.id)).map((item) => ({ id: item.id, label: resultLabel(item), points: item.points.map((point) => ({ x: point.yPosition, value: quantity === "deflection" ? point.deflection * 1000 : point[quantity] })) }))} label={quantityLabel[quantity]} unit={quantityUnit[quantity]} /></CardBody>
     </Card>
     <Card>
       <CardHeader><h2 className="font-semibold">荷重応答一覧</h2></CardHeader>
       <CardBody><div className="max-h-96 overflow-auto"><table className="w-full min-w-[1100px] text-left text-sm">
-        <thead className="sticky top-0 bg-white text-xs text-slate-500"><tr><th className="px-2 py-2">Y</th><th>荷重</th><th>せん断力</th><th>曲げ</th><th>たわみ</th><th>ねじれ</th><th>軸応力</th><th>せん断応力</th><th>安全率</th><th>局部座屈安全率</th><th>Brazier安全率</th><th>判定</th></tr></thead>
+        <thead className="sticky top-0 bg-white text-xs text-slate-500"><tr><th className="px-2 py-2">Y (m)</th><th>荷重 (N/m)</th><th>せん断力 (N)</th><th>曲げ (Nm)</th><th>たわみ</th><th>ねじれ</th><th>軸応力</th><th>せん断応力</th><th>安全率</th><th>局部座屈安全率</th><th>Brazier安全率</th><th>判定</th></tr></thead>
         <tbody>{sampledPoints.map((point) => <tr key={point.yPosition} className="border-t"><td className="px-2 py-2">{point.yPosition.toFixed(3)}</td><td>{point.distributedLoad.toFixed(1)}</td><td>{point.shearForce.toFixed(1)}</td><td>{point.bendingMoment.toFixed(1)}</td><td>{(point.deflection * 1000).toFixed(2)} mm</td><td>{point.twist.toFixed(3)}°</td><td>{(point.axialStress / 1e6).toFixed(1)} MPa</td><td>{(point.shearStress / 1e6).toFixed(1)} MPa</td><td>{formatStructuralNumber(point.minReserveFactor, 2)}</td><td>{formatOptionalNumber(point.localBucklingReserveFactor)}</td><td>{formatOptionalNumber(point.brazierReserveFactor)}</td><td>{displayFailureMode(point.criticalMode)}</td></tr>)}</tbody>
       </table></div></CardBody>
     </Card>
@@ -83,7 +92,7 @@ export function StructuralResultsTab({ results, result, onSelectResult }: {
 }
 
 function formatOptional(value: number | undefined, unit: string) {
-  return Number.isFinite(value) ? `${value!.toFixed(1)} ${unit}` : "-";
+  return Number.isFinite(value) ? `${value!.toFixed(1)} ${unit}` : "—";
 }
 
 function formatOptionalNumber(value: number | undefined) {
@@ -106,3 +115,7 @@ function download(fileName: string, mimeType: string, content: string) {
   link.click();
   URL.revokeObjectURL(url);
 }
+
+const quantityLabel: Record<ResultQuantity, string> = { shearForce: "せん断力 (N)", bendingMoment: "曲げモーメント (Nm)", torque: "ねじりモーメント (Nm)", deflection: "たわみ (mm)", twist: "ねじれ (°)", minReserveFactor: "安全率" };
+const quantityUnit: Record<ResultQuantity, string> = { shearForce: "N", bendingMoment: "Nm", torque: "Nm", deflection: "mm", twist: "°", minReserveFactor: "" };
+function resultLabel(result: StructuralAnalysisResult) { return `${result.loadCaseSnapshot.name} / ${new Date(result.createdAt).toLocaleString("ja-JP")} / ${result.id}`; }

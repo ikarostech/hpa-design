@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StructuralAnalysisResult } from "../model/types";
 import { StructuralResultsTab } from "./StructuralResultsTab";
@@ -48,6 +48,22 @@ const result = {
 afterEach(cleanup);
 
 describe("StructuralResultsTab", () => {
+  it("selects the primary result independently and compares checked results", () => {
+    const onSelectResult = vi.fn();
+    const second = { ...result, id: "result-2", loadCaseSnapshot: { ...result.loadCaseSnapshot, name: "Climb" } };
+    render(<StructuralResultsTab results={[result, second]} result={result} onSelectResult={onSelectResult} />);
+    fireEvent.click(screen.getByRole("button", { name: /Climb.*を詳細表示/ }));
+    const detail = screen.getByRole("dialog", { name: "構造解析結果詳細" });
+    expect(within(detail).queryByRole("spinbutton")).toBeNull();
+    expect(onSelectResult).not.toHaveBeenCalled();
+    fireEvent.click(within(detail).getByRole("button", { name: "構造解析結果詳細を閉じる" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Climb.*を主結果にする/ }));
+    expect(onSelectResult).toHaveBeenCalledWith("result-2");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Climb.*をグラフに表示/ }));
+    expect(screen.getByRole("img", { name: "曲げモーメント (Nm)" }).querySelectorAll("polyline")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Cruise.*をグラフに表示/ }));
+    expect(screen.getByRole("img", { name: "曲げモーメント (Nm)" }).querySelectorAll("polyline")).toHaveLength(1);
+  });
   it("shows saved twist values as degrees in metrics, table, and chart", () => {
     render(<StructuralResultsTab results={[result]} result={result} onSelectResult={vi.fn()} />);
     expect(screen.getByText("10.00°")).toBeTruthy();

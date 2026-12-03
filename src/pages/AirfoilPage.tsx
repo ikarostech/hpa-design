@@ -1,3 +1,4 @@
+import { ChartTableWorkspace } from "../shared/ui/layout/ChartTableWorkspace";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AirfoilAnalysisCaseTable } from "../features/airfoils/components/AirfoilAnalysisCaseTable";
@@ -29,63 +30,65 @@ export function AirfoilPage({ data }: { data: AirfoilWorkspaceData }) {
   return (
     <PageTemplate title="空力設計" description="翼型を管理し、2次元 Polar を作成・比較します。" tabs={<AerodynamicDesignTabs />}>
 
-      <AirfoilChartPanel data={workspace.polarPoints} series={workspace.chartSeries} />
-
-      <div className="space-y-5">
-        <AirfoilListTable
-          airfoils={[...workspace.airfoils]}
-          airfoilPolars={[...workspace.polars]}
-          detailInspector={detailInspector}
-          analysisTargets={analysisTargets}
-          onCreateNaca={() => workspace.openEditor("create-naca")}
-          onImportDat={() => workspace.openEditor("import-dat")}
-          onEdit={(airfoilId) => workspace.openEditor("edit", airfoilId)}
-          onRemove={setPendingDeleteId}
-        />
-        <AirfoilAnalysisCaseTable
-          runs={[...workspace.analysisRuns]}
-          airfoils={[...workspace.airfoils]}
-          displayedRuns={displayedRuns}
-          comparisonLimitReached={workspace.comparisonLimitReached}
-          maxComparisonRuns={workspace.maxComparisonRuns}
-          onCreateRun={workspace.openAnalysisDrawer}
-          onOpenDetail={(run) => setDetailRunId(run.id)}
-          onRetryRun={workspace.retryFailedRun}
-          onDuplicateRun={workspace.duplicateAnalysisRun}
-          onRenameRun={workspace.renameAnalysisRun}
-          onDeleteRun={(run) => setPendingRunId(run.id)}
-          onExportRun={(run, format) => void exportRun(data.designName, run, workspace.polars, format)}
-        />
-        <AirfoilNextStepsCard onAssignToWing={() => workspace.selected ? navigate(`/aerodynamics/geometry?airfoilId=${encodeURIComponent(workspace.selected.id)}`) : setNextStepError("翼型を選択してください。")} onAddAnalysisCase={() => workspace.polars.length ? navigate("/aerodynamics/analysis") : setNextStepError("先に少なくとも1件のPolar解析を完了してください。")} onCompareAirfoils={workspace.compareAllRuns} />
-        {nextStepError ? <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{nextStepError}</p> : null}
-      </div>
-
-      <AirfoilDetailDrawer
-        airfoil={workspace.selected}
-        inspector={detailInspector}
-        polarReady={workspace.selectedHasPolar}
-        onEdit={() => workspace.openEditor("edit", workspace.selected.id)}
-        onReapplyCoordinates={() => workspace.openEditor("reapply-dat", workspace.selected.id)}
+      <ChartTableWorkspace
+        chart={<AirfoilChartPanel data={workspace.polarPoints} series={workspace.chartSeries} />}
+        table={<>
+          <AirfoilListTable
+            airfoils={[...workspace.airfoils]}
+            airfoilPolars={[...workspace.polars]}
+            detailInspector={detailInspector}
+            analysisTargets={analysisTargets}
+            onCreateNaca={() => workspace.openEditor("create-naca")}
+            onImportDat={() => workspace.openEditor("import-dat")}
+            onEdit={(airfoilId) => workspace.openEditor("edit", airfoilId)}
+            onRemove={setPendingDeleteId}
+          />
+          <AirfoilAnalysisCaseTable
+            runs={[...workspace.analysisRuns]}
+            airfoils={[...workspace.airfoils]}
+            displayedRuns={displayedRuns}
+            comparisonLimitReached={workspace.comparisonLimitReached}
+            maxComparisonRuns={workspace.maxComparisonRuns}
+            onCreateRun={workspace.openAnalysisDrawer}
+            onOpenDetail={(run) => setDetailRunId(run.id)}
+            onRetryRun={workspace.retryFailedRun}
+            onDuplicateRun={workspace.duplicateAnalysisRun}
+            onRenameRun={workspace.renameAnalysisRun}
+            onDeleteRun={(run) => setPendingRunId(run.id)}
+            onExportRun={(run, format) => void exportRun(data.designName, run, workspace.polars, format)}
+          />
+        </>}
+        inspector={<>
+          <AirfoilDetailDrawer
+            airfoil={workspace.selected}
+            inspector={detailInspector}
+            polarReady={workspace.selectedHasPolar}
+            onEdit={() => workspace.openEditor("edit", workspace.selected.id)}
+            onReapplyCoordinates={() => workspace.openEditor("reapply-dat", workspace.selected.id)}
+          />
+          <AirfoilEditorDrawer
+            mode={workspace.editorMode}
+            airfoil={workspace.selected}
+            open={workspace.editorMode !== null}
+            onClose={workspace.closeEditor}
+            onSave={workspace.saveAirfoil}
+          />
+          <AirfoilAnalysisDrawer
+            open={workspace.analysisDrawerState.open}
+            airfoils={[...workspace.airfoils]}
+            airfoilPolars={[...workspace.polars]}
+            analysisTargets={analysisTargets}
+            targetNames={workspace.selectedTargetNames}
+            jobController={workspace.analysisJobController}
+            defaultReynolds={data.defaultReynolds}
+            initialSettings={workspace.drawerSettings}
+            onClose={workspace.closeAnalysisDrawer}
+          />
+          <AirfoilAnalysisRunDrawer open={detailRunId !== null} run={workspace.analysisRuns.find((run) => run.id === detailRunId) ?? null} airfoils={workspace.airfoils} onClose={() => setDetailRunId(null)} />
+        </>}
       />
-      <AirfoilEditorDrawer
-        mode={workspace.editorMode}
-        airfoil={workspace.selected}
-        open={workspace.editorMode !== null}
-        onClose={workspace.closeEditor}
-        onSave={workspace.saveAirfoil}
-      />
-      <AirfoilAnalysisDrawer
-        open={workspace.analysisDrawerState.open}
-        airfoils={[...workspace.airfoils]}
-        airfoilPolars={[...workspace.polars]}
-        analysisTargets={analysisTargets}
-        targetNames={workspace.selectedTargetNames}
-        jobController={workspace.analysisJobController}
-        defaultReynolds={data.defaultReynolds}
-        initialSettings={workspace.drawerSettings}
-        onClose={workspace.closeAnalysisDrawer}
-      />
-      <AirfoilAnalysisRunDrawer open={detailRunId !== null} run={workspace.analysisRuns.find((run) => run.id === detailRunId) ?? null} airfoils={workspace.airfoils} onClose={() => setDetailRunId(null)} />
+      <AirfoilNextStepsCard onAssignToWing={() => workspace.selected ? navigate(`/aerodynamics/geometry?airfoilId=${encodeURIComponent(workspace.selected.id)}`) : setNextStepError("翼型を選択してください。")} onAddAnalysisCase={() => workspace.polars.length ? navigate("/aerodynamics/analysis") : setNextStepError("先に少なくとも1件のPolar解析を完了してください。")} onCompareAirfoils={workspace.compareAllRuns} />
+      {nextStepError ? <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{nextStepError}</p> : null}
       <DeleteConfirmationDialog
         open={pendingAirfoil !== undefined}
         title={pendingAirfoil ? `${pendingAirfoil.name} を削除しますか？` : "翼型を削除しますか？"}

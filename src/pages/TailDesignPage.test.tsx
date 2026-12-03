@@ -31,10 +31,10 @@ describe("TailDesignPage", () => {
     }
     const user = userEvent.setup();
     render(<MemoryRouter><Workspace /></MemoryRouter>);
-    await user.click(screen.getByRole("row", { name: "水平尾翼 Section 2" }));
+    await user.click(screen.getByRole("row", { name: "水平尾翼 断面2" }));
     await user.clear(screen.getByRole("spinbutton", { name: /section 2 chord$/ }));
     await user.type(screen.getByRole("spinbutton", { name: /section 2 chord$/ }), "0.6");
-    expect(screen.getByRole("row", { name: "水平尾翼 Section 2" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("row", { name: "水平尾翼 断面2" }).getAttribute("aria-selected")).toBe("true");
   });
   it("does not offer removed fin arrangement settings", () => {
     const fin = { ...aircraft, tailSurfaces: aircraft.tailSurfaces!.map((surface) => ({ ...surface, orientation: "vertical" as const })) };
@@ -80,8 +80,8 @@ describe("TailDesignPage", () => {
     })) };
     render(<MemoryRouter><TailDesignPage aircraft={rudderAircraft} airfoils={airfoils} onUpdateAircraft={onUpdateAircraft} /></MemoryRouter>);
 
-    expect(screen.getByRole("columnheader", { name: "Z Position" })).toBeTruthy();
-    expect(screen.queryByRole("columnheader", { name: "Y Position" })).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "Z位置 (m)" })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Y位置 (m)" })).toBeNull();
     expect((screen.getByRole("spinbutton", { name: "ラダー section 1 Z position" }) as HTMLInputElement).value).toBe("-0.6");
     expect((screen.getByRole("spinbutton", { name: "ラダー section 2 Z position" }) as HTMLInputElement).value).toBe("0.9");
     expect(screen.getByRole("spinbutton", { name: "翼根前縁X位置 (m)" })).toBeTruthy();
@@ -95,7 +95,7 @@ describe("TailDesignPage", () => {
   it("edits tail sections inline with the same table pattern as the main wing", () => {
     render(<MemoryRouter initialEntries={["/aerodynamics/tails"]}><TailDesignPage aircraft={aircraft} airfoils={airfoils} onUpdateAircraft={vi.fn()} /></MemoryRouter>);
 
-    for (const heading of ["Y Position", "Chord", "X Offset", "Dihedral", "Twist", "Right Foil", "Left Foil", "X Panels", "X Dist", "Y Panels", "Y Dist"]) {
+    for (const heading of ["Y位置 (m)", "翼弦長 (m)", "Xオフセット (m)", "上反角 (°)", "ねじれ (°)", "右翼型", "左翼型", "翼弦方向パネル数", "翼弦方向分布", "翼幅方向パネル数", "翼幅方向分布"]) {
       expect(screen.getByRole("columnheader", { name: heading })).toBeTruthy();
     }
     expect(screen.getByRole("button", { name: "後ろにセクションを追加" })).toBeTruthy();
@@ -127,7 +127,7 @@ describe("TailDesignPage", () => {
 
     await user.click(screen.getByRole("button", { name: "尾翼を追加" }));
     expect(screen.getByRole("heading", { name: "水平尾翼", level: 2 })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Y Position" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Y位置 (m)" })).toBeTruthy();
 
     expect(onUpdateAircraft).toHaveBeenCalledWith({ tailSurfaces: [expect.objectContaining({ orientation: "horizontal", name: "水平尾翼" })] });
   });
@@ -152,7 +152,7 @@ describe("TailDesignPage", () => {
 
     await user.click(screen.getByRole("button", { name: "尾翼を追加" }));
 
-    expect(screen.getAllByRole("columnheader", { name: "Y Position" })).toHaveLength(2);
+    expect(screen.getAllByRole("columnheader", { name: "Y位置 (m)" })).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "水平尾翼 2", level: 2 })).toBeTruthy();
   });
 

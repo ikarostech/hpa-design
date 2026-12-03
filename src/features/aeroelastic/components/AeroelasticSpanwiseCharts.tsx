@@ -18,7 +18,7 @@ export function AeroelasticSpanwiseCharts({ result, profileDragPerLength }: {
   }));
   const structure: ChartDatum[] = result.structuralResult.points.map((point) => ({
     y: point.yPosition,
-    deflection: point.deflection,
+    deflection: point.deflection * 1000,
     twistDegrees: point.twist,
     shear: point.shearForce,
     bending: point.bendingMoment,
@@ -30,7 +30,7 @@ export function AeroelasticSpanwiseCharts({ result, profileDragPerLength }: {
     <SpanwiseChart title="揚力分布" ariaLabel="FSI 翼幅方向の揚力分布" unit="N/m" data={aero} series={[{ key: "lift", label: "揚力", color: "#2563eb" }]} />
     <SpanwiseChart title="抗力分布" ariaLabel="FSI 翼幅方向の抗力分布" unit="N/m" data={aero} series={[{ key: "inducedDrag", label: "誘導抗力", color: "#0891b2" }, ...(profileDragPerLength ? [{ key: "profileDrag", label: "翼型抗力（推定）", color: "#7c3aed" }] : [])]} />
     <SpanwiseChart title="空力トルク分布" ariaLabel="FSI 翼幅方向の空力トルク分布" unit="Nm/m" data={aero} series={[{ key: "torque", label: "弾性軸まわり", color: "#d97706" }]} zeroLine />
-    <SpanwiseChart title="たわみ分布" ariaLabel="FSI 翼幅方向のたわみ分布" unit="m" data={structure} series={[{ key: "deflection", label: "たわみ", color: "#2563eb" }]} zeroLine />
+    <SpanwiseChart title="たわみ分布" ariaLabel="FSI 翼幅方向のたわみ分布" unit="mm" data={structure} series={[{ key: "deflection", label: "たわみ", color: "#2563eb" }]} zeroLine />
     <SpanwiseChart title="ねじれ分布" ariaLabel="FSI 翼幅方向のねじれ分布" unit="°" data={structure} series={[{ key: "twistDegrees", label: "ねじれ", color: "#7c3aed" }]} zeroLine />
     <SpanwiseChart title="せん断力分布" ariaLabel="FSI 翼幅方向のせん断力分布" unit="N" data={structure} series={[{ key: "shear", label: "せん断力", color: "#0f766e" }]} zeroLine />
     <SpanwiseChart title="曲げ・ねじりモーメント" ariaLabel="FSI 翼幅方向の曲げ・ねじりモーメント分布" unit="Nm" data={structure} series={[{ key: "bending", label: "曲げ", color: "#dc2626" }, { key: "torque", label: "ねじり", color: "#d97706" }]} zeroLine />

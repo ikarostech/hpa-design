@@ -1,4 +1,4 @@
-import { cleanup, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AircraftGeometry } from "../../aircraft/model/types";
@@ -25,6 +25,21 @@ const design: StructuralDesign = { id: "spar", name: "Main spar", sections: [{ i
 afterEach(cleanup);
 
 describe("AeroelasticAnalysisPanel", () => {
+  it("selects historical FSI results without losing the source of stability evaluation", () => {
+    const saved = executeStaticAeroelasticAnalysis({ resultId: "saved-source", aircraft, structuralDesign: design, materials: [material], density: 1.225, speed: 7.4, elasticAxisChordFraction: 0.4, condition: { mode: "fixed-alpha", alphaDegrees: 5 } });
+    const older = { ...saved, id: "older-source", speed: 6 };
+    render(<AeroelasticAnalysisPanel aircraft={aircraft} materials={[material]} structuralDesigns={[design]} results={[saved, older]} onSaveResult={vi.fn()} renderResultExtension={(result) => <output aria-label="評価元の連成結果">{result?.id}</output>} />);
+    fireEvent.click(screen.getByRole("button", { name: /older-source.*を詳細表示/ }));
+    const detail = screen.getByRole("dialog", { name: "連成解析結果詳細" });
+    expect(within(detail).getByText("6.00 m/s")).toBeTruthy();
+    expect(screen.getByLabelText("評価元の連成結果").textContent).toBe("saved-source");
+    fireEvent.click(within(detail).getByRole("button", { name: "連成解析結果詳細を閉じる" }));
+    fireEvent.click(screen.getByRole("radio", { name: /older-source.*を主結果にする/ }));
+    expect(screen.getByLabelText("評価元の連成結果").textContent).toBe("older-source");
+    fireEvent.click(screen.getByRole("checkbox", { name: /older-source.*をグラフに表示/ }));
+    expect(screen.getByRole("region", { name: "連成結果の比較" }).textContent).toContain("6.00 m/s");
+    expect(screen.getByRole("region", { name: "連成結果の比較" }).textContent).toContain("7.40 m/s");
+  });
   it("passes the displayed saved or newly computed result to the result extension", async () => {
     const user = userEvent.setup();
     const saved = executeStaticAeroelasticAnalysis({ resultId: "saved-source", aircraft, structuralDesign: design, materials: [material], density: 1.225, speed: 7.4, elasticAxisChordFraction: 0.4, condition: { mode: "fixed-alpha", alphaDegrees: 5 } });
@@ -47,14 +62,14 @@ describe("AeroelasticAnalysisPanel", () => {
     expect(screen.getByRole("img", { name: "FSI 翼幅方向の抗力分布" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "FSI 翼幅方向のたわみ分布" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "FSI 翼幅方向の安全率分布" })).toBeTruthy();
-    expect(screen.getByText("最大ねじれ").parentElement?.textContent).toContain(`${result.structuralResult.summary.maxTwist.toFixed(2)}°`);
+    expect(screen.getByText("最大ねじれ", { selector: "p" }).parentElement?.textContent).toContain(`${result.structuralResult.summary.maxTwist.toFixed(2)}°`);
   });
 
   it("explains why L/D cannot be estimated without matching Polars", () => {
     const result = executeStaticAeroelasticAnalysis({ resultId: "saved-no-polar", aircraft, structuralDesign: design, materials: [material], density: 1.225, speed: 7.4, elasticAxisChordFraction: 0.4, condition: { mode: "fixed-alpha", alphaDegrees: 5 } });
     render(<AeroelasticAnalysisPanel aircraft={aircraft} materials={[material]} structuralDesigns={[design]} results={[result]} onSaveResult={vi.fn()} />);
 
-    expect(screen.getByText("推定 L/D").parentElement?.textContent).toContain("-");
+    expect(screen.getByText("推定 L/D").parentElement?.textContent).toContain("—");
     expect(screen.getByText(/対応する Polar がないため L\/D を推定できません/)).toBeTruthy();
   });
 
@@ -86,7 +101,7 @@ describe("AeroelasticAnalysisPanel", () => {
     expect(screen.queryByRole("img", { name: "翼幅方向の空力・曲げ分布" })).toBeNull();
     expect(screen.queryByRole("img", { name: "翼幅方向のねじり分布" })).toBeNull();
     expect(screen.getByRole("heading", { name: "反復履歴" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "連成結果をCSV出力" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /を出力形式から選択/ })).toBeTruthy();
   });
 
   it("registers and reports a coupled-analysis job while the worker is running", async () => {

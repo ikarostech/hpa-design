@@ -58,6 +58,16 @@ const loadDesign = {
 afterEach(cleanup);
 
 describe("StructuralLoadsTab", () => {
+  it("opens load details read-only and provides a separate edit action", async () => {
+    const user = userEvent.setup();
+    render(<StructuralLoadsTab design={loadDesign} aircraft={{ id: "wing", span: 2, wingArea: 2 } as AircraftGeometry} aerodynamicResults={[]} onSaveDesign={vi.fn()} onRun={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "翼根寄せを詳細表示" }));
+    const detail = screen.getByRole("dialog", { name: "構造荷重ケース詳細" });
+    expect(within(detail).getByRole("spinbutton", { name: "荷重点1の揚力" }).closest("fieldset")?.disabled).toBe(true);
+    expect(within(detail).queryByRole("button", { name: "分布荷重点" })).toBeNull();
+    await user.click(within(detail).getByRole("button", { name: "編集" }));
+    expect(screen.getByRole("dialog", { name: "構造荷重ケース編集" })).toBeTruthy();
+  });
   it("shows the load-point comparison graph before the structural load cases", () => {
     render(<StructuralLoadsTab
       design={loadDesign}
@@ -104,8 +114,8 @@ describe("StructuralLoadsTab", () => {
     />);
 
     expect(screen.queryByRole("spinbutton", { name: "荷重点1の揚力" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "翼根寄せを詳細表示" }));
-    expect(screen.getByRole("dialog", { name: "構造荷重ケース詳細" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "翼根寄せを編集" }));
+    expect(screen.getByRole("dialog", { name: "構造荷重ケース編集" })).toBeTruthy();
 
     fireEvent.change(screen.getByRole("spinbutton", { name: "荷重点1の揚力" }), { target: { value: "135" } });
 
